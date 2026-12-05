@@ -65,7 +65,7 @@ fn build_server(dir: &Path, target_dir: &Path) -> PathBuf {
         .status()
         .expect("running cargo for the server");
     assert!(status.success(), "building the server (server/) failed");
-    target_dir.join("thumbv7em-none-eabihf/release/mseq_objshelf_link_server")
+    target_dir.join("thumbv7em-none-eabihf/release/mseq_link_server")
 }
 
 /// The ELF's loaded segments, at their load addresses, as one image: its start and its bytes.

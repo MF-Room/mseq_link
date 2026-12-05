@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use embedded_storage::nor_flash::NorFlash;
-use mseq_objshelf_link_protocol::{BAUD_RATES, Info, Op, START_BAUD};
+use mseq_link_protocol::{BAUD_RATES, Info, Op, START_BAUD};
 
 use crate::bootloader;
 use crate::error::{Error, LinkError};

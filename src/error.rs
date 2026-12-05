@@ -1,7 +1,7 @@
 use std::io;
 
 use embedded_storage::nor_flash::{NorFlashError, NorFlashErrorKind};
-use mseq_objshelf_link_protocol::{Fault, VERSION};
+use mseq_link_protocol::{Fault, VERSION};
 use objshelf::backend::nor::NorError;
 
 /// Errors of the board and of its store.

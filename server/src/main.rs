@@ -1,6 +1,6 @@
-//! The NOR server: what mseq_objshelf_link uploads into the MSeq board's SRAM through the ROM
+//! The NOR server: what mseq_link uploads into the MSeq board's SRAM through the ROM
 //! bootloader, and starts. It serves the board's NOR flash to the PC over USART1, the USB-C port's,
-//! until the PC restarts the board: `mseq_objshelf_link_protocol::serve` does each request.
+//! until the PC restarts the board: `mseq_link_protocol::serve` does each request.
 //!
 //! It runs from RAM, at `0x2000_8000` (`memory.x`), and leaves the app in the internal flash
 //! alone. It polls, with every interrupt off. The OLED, if the board has one, shows what it does
@@ -16,7 +16,7 @@ mod uart;
 mod w25q16jv;
 
 use cortex_m_rt::entry;
-use mseq_objshelf_link_protocol::{
+use mseq_link_protocol::{
     Fault, MAX_DATA, Op, Reply, Request, Response,
     frame::{self, MAX_FRAME, MAX_MESSAGE},
     serve,
@@ -67,7 +67,7 @@ fn main() -> ! {
             (Op::Hello { baud }, Ok(Reply::Hello(_))) => board.uart.set_baud(*baud),
             (Op::Restart, _) => {
                 // The response out first.
-                board.uart.set_baud(mseq_objshelf_link_protocol::START_BAUD);
+                board.uart.set_baud(mseq_link_protocol::START_BAUD);
                 board::restart();
             }
             _ => {}

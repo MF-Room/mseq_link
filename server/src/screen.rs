@@ -1,7 +1,7 @@
 //! The OLED, if the board has one: what the server does, for whoever looks at the board.
 //!
 //! ```text
-//! objshelf link 0.1.0
+//! mseq link 0.1.0
 //! Flash EF 40 15 2 MiB
 //! USB 2000000 baud
 //! Writing 0x01A300
@@ -25,7 +25,7 @@ use embedded_graphics::{
     pixelcolor::BinaryColor,
     text::{Baseline, Text},
 };
-use mseq_objshelf_link_protocol::{Fault, Op, Reply};
+use mseq_link_protocol::{Fault, Op, Reply};
 
 use crate::board::{Panel, SYSCLK_HZ};
 use crate::ssd1309::{Frame, PAGES, WIDTH};
@@ -160,7 +160,7 @@ impl Screen {
 /// The screen's lines.
 fn lines(status: &Status) -> [Line; 6] {
     let mut lines: [Line; 6] = Default::default();
-    let _ = write!(lines[0], "objshelf link {}", env!("CARGO_PKG_VERSION"));
+    let _ = write!(lines[0], "mseq link {}", env!("CARGO_PKG_VERSION"));
     let _ = match status.flash {
         Some(([a, b, c], capacity)) => write!(
             lines[1],

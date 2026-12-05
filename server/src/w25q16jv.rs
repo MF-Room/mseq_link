@@ -13,7 +13,7 @@ use embedded_storage::nor_flash::{
     ErrorType, NorFlash, NorFlashError, NorFlashErrorKind, ReadNorFlash, check_erase, check_read,
     check_write,
 };
-use mseq_objshelf_link_protocol::ServerFlash;
+use mseq_link_protocol::ServerFlash;
 
 const WRITE_ENABLE: u8 = 0x06;
 /// Read Status Register 1, 2 and 3.

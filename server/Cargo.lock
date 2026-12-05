@@ -308,7 +308,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b8215034f6bc076597465737e237afa33ca92c0f16c76647268a6953a4b7fcf"
 
 [[package]]
-name = "mseq_objshelf_link_protocol"
+name = "mseq_link_protocol"
 version = "0.1.0"
 dependencies = [
  "cobs 0.5.1",
@@ -319,7 +319,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mseq_objshelf_link_server"
+name = "mseq_link_server"
 version = "0.1.0"
 dependencies = [
  "cortex-m",
@@ -328,7 +328,7 @@ dependencies = [
  "embedded-hal 1.0.0",
  "embedded-hal-bus",
  "embedded-storage",
- "mseq_objshelf_link_protocol",
+ "mseq_link_protocol",
  "panic-halt",
  "stm32f4xx-hal",
 ]

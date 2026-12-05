@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use mseq_objshelf_link_protocol::START_BAUD;
+use mseq_link_protocol::START_BAUD;
 
 use crate::error::Error;
 use crate::link::{Parity, Port};

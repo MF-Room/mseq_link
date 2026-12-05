@@ -11,7 +11,7 @@
 use embedded_hal::delay::DelayNs;
 use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
 use embedded_storage::nor_flash::ReadNorFlash;
-use mseq_objshelf_link_protocol::{START_BAUD, ServerFlash};
+use mseq_link_protocol::{START_BAUD, ServerFlash};
 use stm32f4xx_hal::{
     dwt::DwtExt,
     gpio::{Output, PB6, PB7, PB12, PinState, Pull, Speed},

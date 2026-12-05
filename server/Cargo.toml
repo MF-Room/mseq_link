@@ -1,15 +1,15 @@
 [package]
-name = "mseq_objshelf_link_server"
+name = "mseq_link_server"
 version = "0.1.0"
 edition = "2024"
 authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussche@gmail.com>"]
-description = "The NOR server that mseq_objshelf_link loads into the MSeq board's RAM."
+description = "The NOR server that mseq_link loads into the MSeq board's RAM."
 license = "LGPL-2.1-only"
-repository = "https://github.com/MF-Room/mseq_objshelf_link"
+repository = "https://github.com/MF-Room/mseq_link"
 publish = false
 
 [dependencies]
-mseq_objshelf_link_protocol = { path = "../protocol" }
+mseq_link_protocol = { path = "../protocol" }
 cortex-m = { version = "0.7.10", features = ["critical-section-single-core"] }
 # Run from RAM: the reset handler sets the vector table and the stack pointer itself, whoever
 # jumps to it.

@@ -7,7 +7,7 @@
 //! crate and module, as objshelf tells types apart by name.
 
 use get_size2::GetSize;
-use mseq_objshelf_link::{Board, Error, Options};
+use mseq_link::{Board, Error, Options};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, GetSize)]

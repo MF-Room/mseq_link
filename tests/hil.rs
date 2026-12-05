@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 use get_size2::GetSize;
-use mseq_objshelf_link::{Board, Error, Options, Shelf};
+use mseq_link::{Board, Error, Options, Shelf};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, GetSize)]

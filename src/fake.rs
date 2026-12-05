@@ -9,7 +9,7 @@ use std::time::Duration;
 use embedded_storage::nor_flash::{
     ErrorType, NorFlash, NorFlashErrorKind, ReadNorFlash, check_erase, check_read, check_write,
 };
-use mseq_objshelf_link_protocol::{
+use mseq_link_protocol::{
     Op, Reply, Request, START_BAUD, ServerFlash,
     frame::{self, DELIMITER, MAX_FRAME, MAX_MESSAGE},
     serve,
@@ -238,7 +238,7 @@ impl FakeBoard {
             return;
         };
         self.requests += 1;
-        let mut data = [0; mseq_objshelf_link_protocol::MAX_DATA];
+        let mut data = [0; mseq_link_protocol::MAX_DATA];
         let response = serve(&mut self.flash, &request, &mut data);
         if self.lost_responses > 0 {
             self.lost_responses -= 1;

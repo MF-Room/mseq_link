@@ -9,7 +9,7 @@
 //! the board's flash stays as it was. [`Board::restart`] then boots it.
 //!
 //! ```no_run
-//! use mseq_objshelf_link::{Board, Options};
+//! use mseq_link::{Board, Options};
 //! use serde::{Deserialize, Serialize};
 //!
 //! #[derive(Serialize, Deserialize, get_size2::GetSize)]
@@ -24,7 +24,7 @@
 //! let settings: Settings = shelf.read("settings")?;
 //! shelf.unmount()?;
 //! board.restart()?;
-//! # Ok::<(), mseq_objshelf_link::Error>(())
+//! # Ok::<(), mseq_link::Error>(())
 //! ```
 //!
 //! The types of the objects are the app's: an app reads an object with the type it was inserted
@@ -45,7 +45,7 @@ mod tests;
 pub use board::{Board, Options};
 pub use error::{Error, LinkError};
 pub use flash::RemoteFlash;
-pub use mseq_objshelf_link_protocol::Info;
+pub use mseq_link_protocol::Info;
 pub use objshelf::backend::{Usage, Wear};
 pub use objshelf::{MAX_NAME_LEN, Storable};
 pub use shelf::Shelf;

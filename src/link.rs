@@ -4,7 +4,7 @@
 use std::io;
 use std::time::{Duration, Instant};
 
-use mseq_objshelf_link_protocol::{
+use mseq_link_protocol::{
     Info, MAX_DATA, Op, PAGE_SIZE, Reply, Request, Response, VERSION,
     frame::{self, DELIMITER, MAX_FRAME, MAX_MESSAGE},
 };
@@ -152,7 +152,7 @@ impl Link {
         &mut self,
         seq: u16,
         timeout: Duration,
-    ) -> Result<Option<Result<Answer, mseq_objshelf_link_protocol::Fault>>, LinkError> {
+    ) -> Result<Option<Result<Answer, mseq_link_protocol::Fault>>, LinkError> {
         let deadline = Instant::now() + timeout;
         loop {
             while let Some(end) = self.received.iter().position(|&byte| byte == DELIMITER) {

@@ -1,11 +1,11 @@
 [package]
-name = "mseq_objshelf_link"
+name = "mseq_link"
 version = "0.1.0"
 edition = "2024"
 authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussche@gmail.com>"]
 description = "Read and write the objects of the MSeq board's objshelf store from a PC, through the board's USB-C port."
 license = "LGPL-2.1-only"
-repository = "https://github.com/MF-Room/mseq_objshelf_link"
+repository = "https://github.com/MF-Room/mseq_link"
 categories = ["embedded", "hardware-support"]
 keywords = ["objshelf", "mseq", "nor-flash", "stm32", "bootloader"]
 # The build script builds server/, a package of its own that a published crate would leave out.
@@ -17,7 +17,7 @@ members = ["protocol"]
 exclude = ["server", "hil/enter_bootloader"]
 
 [dependencies]
-mseq_objshelf_link_protocol = { path = "protocol" }
+mseq_link_protocol = { path = "protocol" }
 # The version mseq_rt uses: the store's format on the flash is objshelf's.
 objshelf = "0.1.0"
 embedded-storage = "0.3.2"

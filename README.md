@@ -1,6 +1,6 @@
-# mseq_objshelf_link
+# mseq_link
 
-[![CI](https://github.com/MF-Room/mseq_objshelf_link/actions/workflows/ci.yml/badge.svg)](https://github.com/MF-Room/mseq_objshelf_link/actions/workflows/ci.yml)
+[![CI](https://github.com/MF-Room/mseq_link/actions/workflows/ci.yml/badge.svg)](https://github.com/MF-Room/mseq_link/actions/workflows/ci.yml)
 [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1-blue.svg)](LICENSE)
 
 Read and write the objects of the [MSeq board](https://github.com/MF-Room/mseq_pcb)'s
@@ -21,13 +21,13 @@ the board's flash as it was:
 
 ```toml
 [dependencies]
-mseq_objshelf_link = { git = "https://github.com/MF-Room/mseq_objshelf_link" }
+mseq_link = { git = "https://github.com/MF-Room/mseq_link" }
 serde = { version = "1", features = ["derive"] }
 get-size2 = { version = "0.11", features = ["derive"] }
 ```
 
 ```rust
-use mseq_objshelf_link::{Board, Options};
+use mseq_link::{Board, Options};
 
 let board = Board::connect(&Options::default())?;
 let mut shelf = board.mount(None)?;
@@ -121,5 +121,5 @@ Licensed under the GNU Lesser General Public License, version 2.1 only (`LGPL-2.
 [LICENSE](LICENSE).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
-mseq_objshelf_link by you shall be licensed as LGPL-2.1-only, without any additional terms or
+mseq_link by you shall be licensed as LGPL-2.1-only, without any additional terms or
 conditions.

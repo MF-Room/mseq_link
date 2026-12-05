@@ -1,4 +1,4 @@
-//! The protocol between mseq_objshelf_link, on the PC, and its NOR server, on the MSeq board: the
+//! The protocol between mseq_link, on the PC, and its NOR server, on the MSeq board: the
 //! messages, how they travel on the serial link ([`frame`]), and what the server does with each
 //! ([`serve`]).
 //!

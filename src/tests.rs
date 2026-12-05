@@ -244,9 +244,10 @@ fn the_store_is_the_firmware_s() {
     assert_eq!(read, Some(settings()));
 }
 
-/// Mounting reads each sector's header, then the rest of the sectors in use, in a request each.
+/// Mounting reads the sectors' headers 16 at a time, then the rest of each sector in use, in a
+/// request each.
 #[test]
-fn mount_reads_whole_sectors() {
+fn mount_takes_few_round_trips() {
     let fake = FakeBoard::new();
     let (board, mut shelf) = mount(&fake);
     shelf.insert("pattern", pattern()).unwrap();
@@ -257,7 +258,7 @@ fn mount_reads_whole_sectors() {
     let before = fake.lock().unwrap().requests;
     let _shelf = board.mount(None).unwrap();
     let requests = fake.lock().unwrap().requests - before;
-    let sectors = CAPACITY / 4096;
-    // The pattern takes 9 sectors; their rest, a request each.
-    assert!(requests <= sectors + 16, "{requests} requests");
+    let header_requests = CAPACITY / 4096 / 16;
+    // The pattern takes about 10 sectors: their rest, a request each.
+    assert!(requests <= header_requests + 12, "{requests} requests");
 }

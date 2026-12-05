@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 pub use serve::{ServerFlash, serve};
 
 /// The protocol's version, which [`Info`] gives: the PC refuses a server of another.
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 /// The most bytes an [`Op::Read`] or an [`Op::Program`] moves.
 pub const MAX_DATA: usize = 4096;
 /// The most sectors an [`Op::Erase`] erases: 6.4 s at the W25Q16JV's 400 ms a sector, at worst.
@@ -55,6 +55,15 @@ pub enum Op<'a> {
     Hello { baud: u32 },
     /// Answered with [`Reply::Data`]: `len` bytes, at most [`MAX_DATA`], from `addr`.
     Read { addr: u32, len: u16 },
+    /// Answered with [`Reply::Data`]: `count` reads of `len` bytes, the first from `addr`, each
+    /// `stride` bytes past the one before, at most [`MAX_DATA`] bytes in all. In one round trip,
+    /// the first page of 16 sectors, which a mount reads alone, each.
+    ReadStrided {
+        addr: u32,
+        len: u16,
+        stride: u32,
+        count: u16,
+    },
     /// Programs `data`, at most [`MAX_DATA`] bytes, from `addr`: NOR programming only clears bits.
     /// Answered with [`Reply::Crc`], the CRC of the range read back after programming.
     Program {

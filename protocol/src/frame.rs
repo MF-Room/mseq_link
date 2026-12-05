@@ -99,6 +99,12 @@ mod tests {
                 addr: 0x100,
                 data: &data,
             },
+            Op::ReadStrided {
+                addr: 0,
+                len: 256,
+                stride: 4096,
+                count: 16,
+            },
             Op::Erase {
                 addr: 0x1000,
                 sectors: 16,

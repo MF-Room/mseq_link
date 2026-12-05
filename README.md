@@ -45,8 +45,10 @@ catch survives RESET, and would stop the bootloader.
 `/dev/cu.usbserial*` on macOS, at 2 Mbaud. On Linux, the user needs the `dialout` group.
 
 On the board, at 2 Mbaud: connecting takes 2.4 s through the bootloader (the upload of the server,
-18 KiB, at 115200 baud), 0.7 s to a server already running; mounting the whole store takes 3.5 to
-5 s, most of it a round trip per sector header; inserting 38 KiB, 1.1 s.
+18 KiB, at 115200 baud), 0.7 s to a server already running; inserting 38 KiB, 1.1 s. Mounting reads
+each sector's header, then every page of the sectors the store has formatted, replaced objects
+included, at about 200 KB/s: 6 s for a store that held 415 KB of replaced objects. Each request
+also costs about 1 ms of round trip.
 
 While the server runs, the board's OLED, if it has one, shows what it does: the flash, the link's
 baud rate, the request under way, and the bytes read and written so far.
@@ -94,8 +96,8 @@ Board::connect ─ ROM bootloader protocol ──┘    └─ ROM bootloader: l
   starts at 115200 baud, the bootloader's, then switches to the rate asked: up to 3 Mbaud, the
   CP2102N's most.
 * **`RemoteFlash`**, the `NorFlash` that objshelf runs on, keeps a copy of the pages it read, so
-  that objshelf's page reads don't each cost a round trip: mounting reads each sector's header,
-  then the rest of the sectors in use, a request each. A program or an erase goes to the board,
+  that objshelf's page reads don't each cost a round trip: mounting reads the sectors' headers 16
+  at a time, then the rest of each sector in use, a request each. A program or an erase goes to the board,
   which answers with the CRC of what the flash then holds; a page whose CRC doesn't match is
   forgotten, so that objshelf's own read-back sees the failure and writes it again elsewhere.
 

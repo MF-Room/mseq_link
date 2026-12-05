@@ -1,0 +1,7 @@
+[build]
+target = "thumbv7em-none-eabihf"
+
+[target.thumbv7em-none-eabihf]
+# `--nmagic`: no page alignment, so that the ELF headers don't land in a loaded segment, at the
+# start of RAM, where the ROM bootloader's own RAM is.
+rustflags = ["-C", "link-arg=--nmagic", "-C", "link-arg=-Tlink.x"]

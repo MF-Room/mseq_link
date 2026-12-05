@@ -1,0 +1,20 @@
+# The library, the protocol and the server on both targets, and the HIL helper, each from its own
+# directory.
+TARGET := thumbv7em-none-eabihf
+
+lint:
+	cargo fmt --all --check
+	cargo clippy --all-targets -- -D warnings
+	cd protocol && cargo clippy --target $(TARGET) -- -D warnings
+	cd server && cargo fmt --check && cargo clippy --release -- -D warnings
+	cd hil/enter_bootloader && cargo fmt --check && cargo clippy --release -- -D warnings
+
+# Against a fake board: no hardware.
+test:
+	cargo test --workspace
+
+# On the board, through its USB-C port, with an STLink for the setup (see scripts/hil.sh).
+hil:
+	scripts/hil.sh
+
+.PHONY: lint test hil

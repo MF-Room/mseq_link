@@ -1,0 +1,4 @@
+target/
+.DS_Store
+# macOS AppleDouble files, from the share the repo is checked out on
+._*

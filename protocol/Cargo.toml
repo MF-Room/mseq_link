@@ -1,0 +1,16 @@
+[package]
+name = "mseq_objshelf_link_protocol"
+version = "0.1.0"
+edition = "2024"
+authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussche@gmail.com>"]
+description = "The protocol between mseq_objshelf_link, on the PC, and its NOR server, on the MSeq board."
+license = "LGPL-2.1-only"
+repository = "https://github.com/MF-Room/mseq_objshelf_link"
+publish = false
+
+[dependencies]
+cobs = { version = "0.5.1", default-features = false }
+crc = "3.4.0"
+embedded-storage = "0.3.2"
+postcard = { version = "1.1.3", default-features = false }
+serde = { version = "1.0.229", default-features = false, features = ["derive"] }

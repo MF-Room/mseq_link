@@ -27,6 +27,12 @@ pub fn serve<'b, F: ServerFlash>(
     let result = match request.op {
         Op::Hello { baud } => hello(flash, baud),
         Op::Read { addr, len } => read(flash, addr, len.into(), buffer),
+        Op::ReadStrided {
+            addr,
+            len,
+            stride,
+            count,
+        } => read_strided(flash, addr, len.into(), stride, count.into(), buffer),
         Op::Program { addr, data } => program(flash, addr, data, buffer),
         Op::Erase { addr, sectors } => erase(flash, addr, sectors, buffer),
         Op::Restart => Ok(Reply::Done),
@@ -58,6 +64,28 @@ fn read<'b, F: ServerFlash>(
 ) -> Result<Reply<'b>, Fault> {
     let data = buffer.get_mut(..len).ok_or(Fault::BadRequest)?;
     flash.read(addr, data).map_err(fault)?;
+    Ok(Reply::Data(data))
+}
+
+fn read_strided<'b, F: ServerFlash>(
+    flash: &mut F,
+    addr: u32,
+    len: usize,
+    stride: u32,
+    count: usize,
+    buffer: &'b mut [u8; MAX_DATA],
+) -> Result<Reply<'b>, Fault> {
+    let total = len.checked_mul(count).ok_or(Fault::BadRequest)?;
+    let data = buffer.get_mut(..total).ok_or(Fault::BadRequest)?;
+    if len > 0 {
+        for (chunk, i) in data.chunks_exact_mut(len).zip(0..) {
+            let start = stride
+                .checked_mul(i)
+                .and_then(|offset| addr.checked_add(offset))
+                .ok_or(Fault::OutOfBounds)?;
+            flash.read(start, chunk).map_err(fault)?;
+        }
+    }
     Ok(Reply::Data(data))
 }
 
@@ -226,6 +254,20 @@ mod tests {
             run(&mut flash, Op::Read { addr: 4002, len: 3 }, buffer),
             Ok(Reply::Data(&[2, 3, 4]))
         );
+        // 2 bytes at offset 4000 of 3 sectors: the first's programmed above.
+        assert_eq!(
+            run(
+                &mut flash,
+                Op::ReadStrided {
+                    addr: 4000,
+                    len: 2,
+                    stride: 4096,
+                    count: 3,
+                },
+                buffer
+            ),
+            Ok(Reply::Data(&[0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xFF]))
+        );
         let blank = CRC32.checksum(&[0xFF; 8192]);
         assert_eq!(
             run(
@@ -289,6 +331,26 @@ mod tests {
                 Op::Program {
                     addr: 65535,
                     data: &[0, 0],
+                },
+                Fault::OutOfBounds,
+            ),
+            // 17 pages: past MAX_DATA.
+            (
+                Op::ReadStrided {
+                    addr: 0,
+                    len: 256,
+                    stride: 4096,
+                    count: 17,
+                },
+                Fault::BadRequest,
+            ),
+            // The 16th sector from the second: past the end.
+            (
+                Op::ReadStrided {
+                    addr: 4096,
+                    len: 256,
+                    stride: 4096,
+                    count: 16,
                 },
                 Fault::OutOfBounds,
             ),

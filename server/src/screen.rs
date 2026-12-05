@@ -108,6 +108,15 @@ impl Screen {
                 status.read += u64::from(*len);
                 Doing::Reading(*addr)
             }
+            (
+                Op::ReadStrided {
+                    addr, len, count, ..
+                },
+                _,
+            ) => {
+                status.read += u64::from(*len) * u64::from(*count);
+                Doing::Reading(*addr)
+            }
             (Op::Program { addr, data }, _) => {
                 status.written += data.len() as u64;
                 Doing::Writing(*addr)

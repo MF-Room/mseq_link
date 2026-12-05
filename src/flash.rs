@@ -15,10 +15,15 @@ use crate::link::{Answer, Link};
 ///
 /// It keeps a copy of the pages it read, so that objshelf's reads, a page at a time, don't each
 /// cost a round trip: nothing else writes the flash while the server runs. A read fetches the
-/// pages it lacks, and past a sector's first page (its header, which a mount reads alone) the rest
-/// of the sector, which objshelf reads next. Programs and erases go to the board, and the copy
-/// takes what the board's CRC of the range confirms: when it doesn't, the copy forgets those
-/// pages, so that objshelf's read-back gets the flash's bytes and its checks see the failure.
+/// pages it lacks, and in the same request what objshelf reads next:
+///
+/// - for a sector's first page alone, its header, which a mount reads for every sector: the
+///   headers of the following sectors that the copy lacks too, up to 16 in all;
+/// - past a sector's first page: the rest of the sector.
+///
+/// Programs and erases go to the board, and the copy takes what the board's CRC of the range
+/// confirms: when it doesn't, the copy forgets those pages, so that objshelf's read-back gets the
+/// flash's bytes and its checks see the failure.
 pub struct RemoteFlash {
     link: Arc<Mutex<Link>>,
     sector_size: usize,
@@ -49,8 +54,8 @@ impl RemoteFlash {
             .request(op)
     }
 
-    /// Fetches the pages of `pages` that the copy lacks, and the rest of their sector for a page
-    /// past the sector's first.
+    /// Fetches the pages of `pages` that the copy lacks, with what objshelf reads next (see
+    /// [`RemoteFlash`]).
     fn fetch(&mut self, pages: std::ops::Range<usize>) -> Result<(), LinkError> {
         let per_sector = self.sector_size / self.page_size;
         let mut page = pages.start;
@@ -63,11 +68,40 @@ impl RemoteFlash {
             while end < pages.end && !self.known[end] {
                 end += 1;
             }
-            if !page.is_multiple_of(per_sector) {
-                end = end.max(page.next_multiple_of(per_sector));
+            if page.is_multiple_of(per_sector) && end == page + 1 {
+                self.read_headers(page / per_sector)?;
+            } else {
+                if !page.is_multiple_of(per_sector) {
+                    end = end.max(page.next_multiple_of(per_sector));
+                }
+                self.read_pages(page..end)?;
             }
-            self.read_pages(page..end)?;
             page = end;
+        }
+        Ok(())
+    }
+
+    /// Fetches the first page of `sector`, and of the sectors after it whose first page the copy
+    /// lacks too, as many as a request carries: in one round trip.
+    fn read_headers(&mut self, sector: usize) -> Result<(), LinkError> {
+        let per_sector = self.sector_size / self.page_size;
+        let sectors = (sector..self.known.len() / per_sector)
+            .take(MAX_DATA / self.page_size)
+            .take_while(|&sector| !self.known[sector * per_sector])
+            .count();
+        let data = match self.request(&Op::ReadStrided {
+            addr: (sector * self.sector_size) as u32,
+            len: self.page_size as u16,
+            stride: self.sector_size as u32,
+            count: sectors as u16,
+        })? {
+            Answer::Data(data) if data.len() == sectors * self.page_size => data,
+            _ => return Err(LinkError::UnexpectedReply),
+        };
+        for (header, sector) in data.chunks_exact(self.page_size).zip(sector..) {
+            let start = sector * self.sector_size;
+            self.copy[start..start + self.page_size].copy_from_slice(header);
+            self.known[sector * per_sector] = true;
         }
         Ok(())
     }

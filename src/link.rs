@@ -191,6 +191,9 @@ impl Link {
     fn timeout(&self, op: &Op, request_len: usize) -> Duration {
         let (response_len, work) = match op {
             Op::Read { len, .. } => (usize::from(*len), Duration::ZERO),
+            Op::ReadStrided { len, count, .. } => {
+                (usize::from(*len) * usize::from(*count), Duration::ZERO)
+            }
             Op::Program { data, .. } => (
                 0,
                 PAGE_PROGRAM * (data.len().div_ceil(PAGE_SIZE as usize) as u32 + 1),

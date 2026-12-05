@@ -25,7 +25,7 @@ use embedded_graphics::{
     pixelcolor::BinaryColor,
     text::{Baseline, Text},
 };
-use mseq_link_protocol::{Fault, Op, Reply};
+use mseq_link_protocol::{CHIP_FLASH, Fault, Op, Reply};
 
 use crate::board::{Panel, SYSCLK_HZ};
 use crate::ssd1309::{Frame, PAGES, WIDTH};
@@ -43,6 +43,10 @@ enum Doing {
     Reading(u32),
     Writing(u32),
     Erasing(u32),
+    /// The chip's flash, at this address in the chip's memory.
+    WritingApp(u32),
+    /// The chip's flash, this sector.
+    ErasingApp(u8),
     Failed(Fault),
     Restarting,
 }
@@ -126,6 +130,14 @@ impl Screen {
                 Doing::Erasing(*addr)
             }
             (Op::Restart, _) => Doing::Restarting,
+            (Op::ProgramChip { addr, data }, _) => {
+                status.written += data.len() as u64;
+                Doing::WritingApp(CHIP_FLASH + addr)
+            }
+            (Op::EraseChip { sector }, _) => {
+                status.erased += 1;
+                Doing::ErasingApp(*sector)
+            }
         };
         let now_due = matches!(op, Op::Hello { .. } | Op::Restart)
             || DWT::cycle_count().wrapping_sub(self.drawn_at) >= self.refresh_cycles;
@@ -175,6 +187,8 @@ fn lines(status: &Status) -> [Line; 6] {
         Doing::Reading(addr) => write!(lines[3], "Reading {addr:#08X}"),
         Doing::Writing(addr) => write!(lines[3], "Writing {addr:#08X}"),
         Doing::Erasing(addr) => write!(lines[3], "Erasing {addr:#08X}"),
+        Doing::WritingApp(addr) => write!(lines[3], "Writing app {addr:#X}"),
+        Doing::ErasingApp(sector) => write!(lines[3], "Erasing app sector {sector}"),
         Doing::Failed(fault) => write!(lines[3], "Failed: {fault:?}"),
         Doing::Restarting => write!(lines[3], "Restarting"),
     };

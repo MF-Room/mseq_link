@@ -69,7 +69,7 @@ mod tests {
     use std::vec::Vec;
 
     use super::*;
-    use crate::{Fault, Info, Op, Reply, Request, Response};
+    use crate::{Fault, Info, Nor, Op, Reply, Request, Response};
 
     fn frame<T: Serialize>(message: &T) -> Vec<u8> {
         let mut scratch = [0; MAX_MESSAGE + 4];
@@ -110,6 +110,11 @@ mod tests {
                 sectors: 16,
             },
             Op::Restart,
+            Op::EraseChip { sector: 15 },
+            Op::ProgramChip {
+                addr: 0x17_F000,
+                data: &data,
+            },
         ] {
             let request = Request { seq: 65535, op };
             let mut body = body(&frame(&request));
@@ -122,13 +127,19 @@ mod tests {
         let data: Vec<u8> = (0..MAX_DATA).map(|i| i as u8).collect();
         let info = Info {
             version: 1,
-            jedec_id: [0xEF, 0x40, 0x15],
-            capacity: 2 << 20,
-            sector_size: 4096,
-            page_size: 256,
+            nor: Some(Nor {
+                jedec_id: [0xEF, 0x40, 0x15],
+                capacity: 2 << 20,
+                sector_size: 4096,
+                page_size: 256,
+            }),
         };
         for result in [
             Ok(Reply::Hello(info)),
+            Ok(Reply::Hello(Info {
+                version: 1,
+                nor: None,
+            })),
             Ok(Reply::Data(&data)),
             Ok(Reply::Crc(0xDEAD_BEEF)),
             Ok(Reply::Done),
@@ -186,7 +197,15 @@ mod tests {
             seq: u16::MAX,
             result: Ok(Reply::Data(&data)),
         };
+        let program_chip = Request {
+            seq: u16::MAX,
+            op: Op::ProgramChip {
+                addr: u32::MAX,
+                data: &data,
+            },
+        };
         assert!(frame(&program).len() <= MAX_FRAME);
+        assert!(frame(&program_chip).len() <= MAX_FRAME);
         assert!(frame(&response).len() <= MAX_FRAME);
     }
 

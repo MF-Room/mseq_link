@@ -1,10 +1,16 @@
 //! The library on the MSeq board, through its USB-C port: ignored by `cargo test`, run by
-//! `make hil` (`scripts/hil.sh`), which puts the board in its ROM bootloader first.
+//! `scripts/hil.sh`, which sets the environment:
+//!
+//! - `HIL_MODE`: `probe` (`make hil`), where the board's app jumps into its bootloader at each reset;
+//!   `usb` (`make hil_usb`), where the user presses BOOT and RESET when asked, as an end user does;
+//! - `HIL_WAIT`: over USB alone, how long, in seconds, a connection waits for the bootloader, 120 by
+//!   default;
+//! - `HIL_APP`: the ELF that [`the_app_written_boots`] writes into the chip's flash, last.
 //!
 //! The tests share the board: run them one at a time (`--test-threads 1`). Their objects are
 //! named `hil/…`, and removed: whatever else the store holds stays.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use get_size2::GetSize;
 use mseq_link::{Board, Error, Options, Shelf};
@@ -37,13 +43,36 @@ fn pattern() -> Pattern {
     }
 }
 
+fn usb_mode() -> bool {
+    std::env::var("HIL_MODE").is_ok_and(|mode| mode == "usb")
+}
+
+fn options(baud: u32, wait: Duration) -> Options {
+    Options {
+        baud,
+        wait,
+        ..Options::default()
+    }
+}
+
+/// Over USB alone: asks the user to start the board's bootloader, and waits for it.
+fn wait_for_the_bootloader(baud: u32, why: &str) -> Board {
+    let wait = std::env::var("HIL_WAIT").map_or(120, |wait| wait.parse().unwrap());
+    eprintln!(
+        "\n>>> {why}Start the board's bootloader: hold BOOT, press and release RESET, release BOOT.\n\
+         >>> If nothing happens within 5 seconds, do it again.\n"
+    );
+    Board::connect(&options(baud, Duration::from_secs(wait))).unwrap()
+}
+
+/// The board: its bootloader or the server an earlier test left running, else, over USB alone,
+/// the bootloader once the user starts it.
 fn connect(baud: u32) -> Board {
     let start = Instant::now();
-    let board = Board::connect(&Options {
-        baud,
-        ..Options::default()
-    })
-    .unwrap();
+    let board = match Board::connect(&options(baud, Duration::ZERO)) {
+        Err(Error::NoBoard(_)) if usb_mode() => wait_for_the_bootloader(baud, ""),
+        result => result.unwrap(),
+    };
     eprintln!("Connected at {baud} baud in {:?}", start.elapsed());
     board
 }
@@ -75,14 +104,14 @@ fn clean(shelf: &mut Shelf) {
 #[ignore = "needs the board: make hil"]
 fn the_flash_is_a_w25q16jv() {
     let board = connect(2_000_000);
-    let info = board.info();
+    let nor = board.info().nor.expect("the NOR flash answers");
     assert!(
-        matches!(info.jedec_id, [0xEF, 0x40 | 0x70, 0x15]),
+        matches!(nor.jedec_id, [0xEF, 0x40 | 0x70, 0x15]),
         "{:02X?}",
-        info.jedec_id
+        nor.jedec_id
     );
-    assert_eq!(info.capacity, 2 << 20);
-    assert_eq!((info.sector_size, info.page_size), (4096, 256));
+    assert_eq!(nor.capacity, 2 << 20);
+    assert_eq!((nor.sector_size, nor.page_size), (4096, 256));
     let mut shelf = mount(&board);
     eprintln!("Objects: {:?}", shelf.list());
     shelf.unmount().unwrap();
@@ -155,16 +184,50 @@ fn every_baud_rate() {
     }
 }
 
-/// Run last, on its own: the board then runs its app, which `scripts/hil.sh` made the jump into
-/// the bootloader.
+/// Run last, on its own: writes `HIL_APP` into the chip's flash, restarts the board into it, then
+/// reaches the board's bootloader again, and the store, which kept its objects.
+///
+/// - With the probe, `HIL_APP` is `hil/enter_bootloader`'s debug build, which jumps into the
+///   bootloader as the release build that `scripts/hil.sh` flashed does: the bootloader then
+///   answers, and the script checks with the probe that the chip's flash holds the debug build.
+/// - Over USB alone, it is an app that doesn't answer, mseq_rt's demo: the bootloader answers
+///   once the user presses BOOT and RESET again, after checking that the app runs.
 #[test]
 #[ignore = "needs the board: make hil"]
-fn restart_boots_the_app() {
+fn the_app_written_boots() {
+    let elf = std::fs::read(std::env::var("HIL_APP").expect("HIL_APP names the app")).unwrap();
     let board = connect(2_000_000);
+    let mut shelf = mount(&board);
+    clean(&mut shelf);
+    shelf.insert("hil/settings", settings()).unwrap();
+    shelf.unmount().unwrap();
+    let start = Instant::now();
+    board.program_app(&elf).unwrap();
+    eprintln!(
+        "Wrote the app, {} bytes of ELF, in {:?}",
+        elf.len(),
+        start.elapsed()
+    );
     board.restart().unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    std::thread::sleep(Duration::from_millis(500));
+
     // A server still running would be at 2 Mbaud, or 115200: not found at 1 Mbaud. Only the
-    // bootloader, from the app's jump, answers.
-    let board = connect(1_000_000);
+    // bootloader answers.
+    let board = if usb_mode() {
+        // Neither the bootloader nor the server: the app.
+        let quick = options(1_000_000, Duration::ZERO);
+        assert!(matches!(Board::connect(&quick), Err(Error::NoBoard(_))));
+        wait_for_the_bootloader(
+            1_000_000,
+            "The board runs the app written: check its screen. ",
+        )
+    } else {
+        connect(1_000_000)
+    };
     assert_eq!(board.baud(), 1_000_000);
+    let mut shelf = mount(&board);
+    assert_eq!(shelf.read::<Settings>("hil/settings").unwrap(), settings());
+    shelf.remove("hil/settings").unwrap();
+    shelf.unmount().unwrap();
+    board.restart().unwrap();
 }

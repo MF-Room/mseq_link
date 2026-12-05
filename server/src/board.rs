@@ -4,6 +4,7 @@
 //! | Function | Pins | Peripheral |
 //! |---|---|---|
 //! | Link to the PC: USB-C, through the CP2102N | PA9 TX, PA10 RX | USART1 |
+//! | The app's flash: the STM32F413's own, 1.5 MiB | | FLASH |
 //! | NOR flash (W25Q16JV, 2 MiB) | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | SPI2 |
 //! | FRAM, kept deselected | PB10 CS, pulled up | SPI2 |
 //! | Screen (SSD1309 OLED, 128 × 64, header J1), if plugged in | PB6 SCL, PB7 SDA | I2C1, 400 kHz, pulled up on the module |
@@ -22,6 +23,7 @@ use stm32f4xx_hal::{
     spi::{Mode, Phase, Polarity, Spi},
 };
 
+use crate::chip_flash::ChipFlash;
 use crate::screen::Screen;
 use crate::ssd1309::Ssd1309;
 use crate::uart::Uart;
@@ -40,12 +42,14 @@ pub struct Board {
     pub uart: Uart,
     /// `None` if the flash didn't answer, or its write protection could not be cleared.
     pub flash: Option<Flash>,
+    /// The chip's own flash, the app's.
+    pub chip: ChipFlash,
     /// Shows that the server waits, at [`START_BAUD`].
     pub screen: Screen,
 }
 
 /// Sets the chip up as the server needs it, whatever the ROM bootloader left: no interrupts, the
-/// clocks, the link, the flash and the screen.
+/// clocks, the link, the flashes and the screen.
 pub fn init() -> Board {
     // The server polls: no interrupt may reach its vector table, the default handlers' only.
     cortex_m::interrupt::disable();
@@ -103,6 +107,7 @@ pub fn init() -> Board {
     Board {
         uart,
         flash,
+        chip: ChipFlash::new(dp.FLASH),
         screen,
     }
 }

@@ -1,7 +1,7 @@
 use std::io;
 
 use embedded_storage::nor_flash::{NorFlashError, NorFlashErrorKind};
-use mseq_link_protocol::{Fault, VERSION};
+use mseq_link_protocol::{CHIP_CAPACITY, Fault, VERSION};
 use objshelf::backend::nor::NorError;
 
 /// Errors of the board and of its store.
@@ -12,12 +12,27 @@ pub enum Error {
     /// Out of the CP2102N's rates.
     #[error("unsupported baud rate {0}: from 9600 to 3 000 000")]
     Baud(u32),
+    /// No USB port of the board's CP2102N.
+    #[error(
+        "no MSeq board on USB (no CP2102N, 10C4:EA60): plug its USB-C port in with a data cable, \
+         and switch it on. A charge-only cable powers the board, but shows no port."
+    )]
+    NoPort,
+    /// Several USB ports of a CP2102N: the board's is one of them.
+    #[error(
+        "several boards on USB, on {0:?}: name the MSeq board's in `Options::port` or `SERIAL`"
+    )]
+    SeveralPorts(Vec<String>),
+    /// The user may not open the port.
+    #[error(
+        "no permission to open {0}: on Linux, join the dialout group (sudo usermod -aG dialout \
+         $USER), then log out and in again"
+    )]
+    PortDenied(String),
     /// Neither the ROM bootloader nor a server answered.
     #[error(
-        "the board doesn't answer on {0}: check that its USB-C port is plugged in, then start its \
-         bootloader: hold BOOT, press and release RESET, release BOOT. If a debug probe was \
-         attached since the board was powered on, power-cycle it first: the probe's reset catch \
-         survives RESET."
+        "the board doesn't answer on {0}: start its bootloader (hold BOOT, press and release \
+         RESET, release BOOT), then try again"
     )]
     NoBoard(String),
     /// The ROM bootloader refused a command, or didn't answer it.
@@ -28,9 +43,24 @@ pub enum Error {
     UnsupportedChip(u16),
     #[error(transparent)]
     Link(#[from] LinkError),
+    /// The board's NOR flash, which holds the store, doesn't answer.
+    #[error("the board's NOR flash doesn't answer")]
+    NoNor,
     /// The board's flash isn't erased in 4 KiB sectors, as the W25Q16JV.
     #[error("the board's flash has {0}-byte sectors, not 4096")]
     SectorSize(u32),
+    /// Not the ELF of an app for the board.
+    #[error("not an app for the MSeq board: {0}. Give the ELF that cargo builds for the board.")]
+    NotAnApp(String),
+    /// The app goes past the end of the chip's flash, at this many bytes from its start.
+    #[error("the app takes {0} bytes: the chip's flash holds {CHIP_CAPACITY}")]
+    AppTooBig(u64),
+    /// The chip's flash doesn't hold what was written at this address.
+    #[error(
+        "the chip's flash didn't take the app at {0:#010x}: write it again. Until then, the board \
+         may start no app, but its bootloader still starts with BOOT and RESET."
+    )]
+    ProgramApp(u32),
     /// A store is mounted: only one can be, and the board restarts once it is unmounted.
     #[error("a store is mounted: unmount it first")]
     Mounted,
@@ -91,7 +121,10 @@ pub enum LinkError {
     #[error("the board refused the request: {0:?}")]
     Fault(Fault),
     /// The server speaks another version of the protocol.
-    #[error("the board's server speaks version {0} of the protocol, this library {VERSION}")]
+    #[error(
+        "the board's server speaks version {0} of the protocol, this library {VERSION}: start the \
+         board's bootloader again (hold BOOT, press and release RESET, release BOOT)"
+    )]
     Version(u16),
     /// A response to another kind of request.
     #[error("the board's server answered another request")]

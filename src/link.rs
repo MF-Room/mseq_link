@@ -5,7 +5,7 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use mseq_link_protocol::{
-    Info, MAX_DATA, Op, PAGE_SIZE, Reply, Request, Response, VERSION,
+    CHIP_WORD, Info, MAX_DATA, Op, PAGE_SIZE, Reply, Request, Response, VERSION, chip_sector,
     frame::{self, DELIMITER, MAX_FRAME, MAX_MESSAGE},
 };
 use serialport::{ClearBuffer, SerialPort};
@@ -20,6 +20,10 @@ const MARGIN: Duration = Duration::from_millis(100);
 /// The W25Q16JV's longest sector erase and page program.
 const SECTOR_ERASE: Duration = Duration::from_millis(400);
 const PAGE_PROGRAM: Duration = Duration::from_millis(3);
+/// The STM32F413's longest erase, 32 bits at a time, per 16 KiB of a sector: 500 ms for 16 KiB,
+/// 1.1 s for 64 KiB, 2 s for 128 KiB, here 4 s. And its longest word program.
+const CHIP_ERASE_PER_16K: Duration = Duration::from_millis(500);
+const CHIP_WORD_PROGRAM: Duration = Duration::from_micros(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Parity {
@@ -199,6 +203,14 @@ impl Link {
                 PAGE_PROGRAM * (data.len().div_ceil(PAGE_SIZE as usize) as u32 + 1),
             ),
             Op::Erase { sectors, .. } => (0, SECTOR_ERASE * u32::from(*sectors)),
+            Op::EraseChip { sector } => (
+                0,
+                CHIP_ERASE_PER_16K
+                    * chip_sector(*sector).map_or(0, |range| range.len() as u32 >> 14),
+            ),
+            Op::ProgramChip { data, .. } => {
+                (0, CHIP_WORD_PROGRAM * (data.len() as u32 / CHIP_WORD))
+            }
             Op::Hello { .. } | Op::Restart => (0, Duration::ZERO),
         };
         // Headers, the CRC and COBS, at most.

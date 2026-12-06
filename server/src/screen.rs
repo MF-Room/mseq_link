@@ -13,28 +13,16 @@
 //! draws when the PC sends nothing: before a response, which the PC waits for, at most every
 //! [`REFRESH_MS`], and once the link is idle.
 
-use core::convert::Infallible;
 use core::fmt::{self, Write};
 
 use cortex_m::peripheral::DWT;
-use embedded_graphics::{
-    Drawable, Pixel,
-    draw_target::DrawTarget,
-    geometry::{OriginDimensions, Point, Size},
-    mono_font::{MonoTextStyle, ascii::FONT_6X10},
-    pixelcolor::BinaryColor,
-    text::{Baseline, Text},
-};
+use mseq_drivers::canvas::{COLUMNS, Canvas, LINES};
 use mseq_link_protocol::{CHIP_FLASH, Fault, Op, Reply};
 
 use crate::board::{Panel, SYSCLK_HZ};
-use crate::ssd1309::{Frame, PAGES, WIDTH};
 
 /// How often the screen follows the requests, at most, in ms.
 pub const REFRESH_MS: u32 = 200;
-/// The characters of a line, in the 6 × 10 font.
-const LINE: usize = 21;
-const LINE_HEIGHT: i32 = 10;
 
 /// What the server is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,7 +150,8 @@ impl Screen {
         if self.shown == Some(self.status) {
             return;
         }
-        self.canvas.draw_lines(&lines(&self.status));
+        self.canvas
+            .draw_lines(lines(&self.status).iter().map(Line::as_str));
         // A failed send leaves the panel's RAM unknown: the next draw sends it all.
         self.shown = panel.show(self.canvas.frame()).ok().map(|_| self.status);
         self.drawn_at = DWT::cycle_count();
@@ -170,8 +159,8 @@ impl Screen {
 }
 
 /// The screen's lines.
-fn lines(status: &Status) -> [Line; 6] {
-    let mut lines: [Line; 6] = Default::default();
+fn lines(status: &Status) -> [Line; LINES] {
+    let mut lines: [Line; LINES] = Default::default();
     let _ = write!(lines[0], "mseq link {}", env!("CARGO_PKG_VERSION"));
     let _ = match status.flash {
         Some(([a, b, c], capacity)) => write!(
@@ -205,7 +194,7 @@ fn lines(status: &Status) -> [Line; 6] {
 /// A line of the screen: what fits is kept, the rest cut.
 #[derive(Default)]
 struct Line {
-    bytes: [u8; LINE],
+    bytes: [u8; COLUMNS],
     len: usize,
 }
 
@@ -219,78 +208,11 @@ impl Line {
 impl Write for Line {
     fn write_str(&mut self, text: &str) -> fmt::Result {
         for byte in text.bytes().filter(u8::is_ascii) {
-            if self.len < LINE {
+            if self.len < COLUMNS {
                 self.bytes[self.len] = byte;
                 self.len += 1;
             }
         }
-        Ok(())
-    }
-}
-
-/// The frame, in the layout of the SSD1309's RAM: mseq_rt's canvas.
-struct Canvas {
-    frame: Frame,
-}
-
-impl Canvas {
-    const fn new() -> Self {
-        Self {
-            frame: [[0; WIDTH]; PAGES],
-        }
-    }
-
-    fn frame(&self) -> &Frame {
-        &self.frame
-    }
-
-    fn draw_lines(&mut self, lines: &[Line]) {
-        let Ok(()) = self.clear(BinaryColor::Off);
-        let style = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
-        for (row, line) in (0..).zip(lines) {
-            let origin = Point::new(0, LINE_HEIGHT * row);
-            let Ok(_) = Text::with_baseline(line.as_str(), origin, style, Baseline::Top).draw(self);
-        }
-    }
-}
-
-impl OriginDimensions for Canvas {
-    fn size(&self) -> Size {
-        Size::new(WIDTH as u32, (PAGES * 8) as u32)
-    }
-}
-
-impl DrawTarget for Canvas {
-    type Color = BinaryColor;
-    type Error = Infallible;
-
-    fn draw_iter<I>(&mut self, pixels: I) -> Result<(), Infallible>
-    where
-        I: IntoIterator<Item = Pixel<BinaryColor>>,
-    {
-        for Pixel(point, color) in pixels {
-            let (Ok(x), Ok(y)) = (usize::try_from(point.x), usize::try_from(point.y)) else {
-                continue;
-            };
-            if x >= WIDTH || y >= PAGES * 8 {
-                continue;
-            }
-            let byte = &mut self.frame[y / 8][x];
-            let bit = 1 << (y % 8);
-            match color {
-                BinaryColor::On => *byte |= bit,
-                BinaryColor::Off => *byte &= !bit,
-            }
-        }
-        Ok(())
-    }
-
-    fn clear(&mut self, color: BinaryColor) -> Result<(), Infallible> {
-        let byte = match color {
-            BinaryColor::On => 0xFF,
-            BinaryColor::Off => 0x00,
-        };
-        self.frame = [[byte; WIDTH]; PAGES];
         Ok(())
     }
 }

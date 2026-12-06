@@ -21,7 +21,7 @@ use core::ops::{Range, RangeInclusive};
 use crc::{CRC_32_ISO_HDLC, Crc};
 use serde::{Deserialize, Serialize};
 
-pub use serve::{ServerChipFlash, ServerFlash, serve};
+pub use serve::{ServerChipFlash, serve};
 
 /// The protocol's version, which [`Info`] gives: the PC refuses a server of another.
 pub const VERSION: u16 = 3;

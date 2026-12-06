@@ -13,9 +13,7 @@
 mod board;
 mod chip_flash;
 mod screen;
-mod ssd1309;
 mod uart;
-mod w25q16jv;
 
 use cortex_m_rt::entry;
 use mseq_link_protocol::{
@@ -53,7 +51,11 @@ fn main() -> ! {
         let Ok(request) = frame::decode::<Request>(&mut received[..len]) else {
             continue;
         };
-        let response = serve(board.flash.as_mut(), &mut board.chip, &request, &mut data);
+        let nor = board.flash.as_mut().map(|flash| {
+            let jedec_id = flash.jedec_id();
+            (flash, jedec_id)
+        });
+        let response = serve(nor, &mut board.chip, &request, &mut data);
         // While the PC waits for the response: it sends nothing meanwhile.
         board.screen.record(&request.op, &response.result);
         if let Ok(len) = frame::encode(&response, &mut scratch, &mut sent) {

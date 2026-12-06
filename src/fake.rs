@@ -10,8 +10,7 @@ use embedded_storage::nor_flash::{
     ErrorType, NorFlash, NorFlashErrorKind, ReadNorFlash, check_erase, check_read, check_write,
 };
 use mseq_link_protocol::{
-    CHIP_CAPACITY, Fault, Op, Reply, Request, START_BAUD, ServerChipFlash, ServerFlash,
-    chip_sector,
+    CHIP_CAPACITY, Fault, Op, Reply, Request, START_BAUD, ServerChipFlash, chip_sector,
     frame::{self, DELIMITER, MAX_FRAME, MAX_MESSAGE},
     serve,
 };
@@ -90,12 +89,6 @@ impl NorFlash for RamFlash {
             *cell &= byte;
         }
         Ok(())
-    }
-}
-
-impl ServerFlash for RamFlash {
-    fn jedec_id(&self) -> [u8; 3] {
-        [0xEF, 0x40, 0x15]
     }
 }
 
@@ -308,7 +301,9 @@ impl FakeBoard {
         };
         self.requests += 1;
         let mut data = [0; mseq_link_protocol::MAX_DATA];
-        let nor = self.nor_answers.then_some(&mut self.flash);
+        let nor = self
+            .nor_answers
+            .then_some((&mut self.flash, [0xEF, 0x40, 0x15]));
         let response = serve(nor, &mut self.chip, &request, &mut data);
         if self.lost_responses > 0 {
             self.lost_responses -= 1;

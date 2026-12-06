@@ -308,6 +308,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b8215034f6bc076597465737e237afa33ca92c0f16c76647268a6953a4b7fcf"
 
 [[package]]
+name = "mseq_drivers"
+version = "0.1.0"
+source = "git+https://github.com/MF-Room/mseq_drivers?rev=f2c059da7296fac38dc7869487549520e532871f#f2c059da7296fac38dc7869487549520e532871f"
+dependencies = [
+ "embedded-graphics",
+ "embedded-hal 1.0.0",
+ "embedded-storage",
+]
+
+[[package]]
 name = "mseq_link_protocol"
 version = "0.1.0"
 dependencies = [
@@ -324,10 +334,10 @@ version = "0.1.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
- "embedded-graphics",
  "embedded-hal 1.0.0",
  "embedded-hal-bus",
  "embedded-storage",
+ "mseq_drivers",
  "mseq_link_protocol",
  "panic-halt",
  "stm32f4xx-hal",

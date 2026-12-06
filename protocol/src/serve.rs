@@ -8,12 +8,6 @@ use crate::{
     PAGE_SIZE, Reply, Request, Response, VERSION, chip_sector,
 };
 
-/// A NOR flash the server can serve: any `NorFlash` with 1-byte reads and writes, that knows its
-/// JEDEC ID.
-pub trait ServerFlash: NorFlash {
-    fn jedec_id(&self) -> [u8; 3];
-}
-
 /// The chip's own flash, which holds the app. [`serve`] checks each request's range first.
 pub trait ServerChipFlash {
     /// Erases sector `sector`, one of [`chip_sector`]'s.
@@ -25,25 +19,29 @@ pub trait ServerChipFlash {
     fn read(&mut self, offset: u32, bytes: &mut [u8]);
 }
 
-/// Does `request` on the NOR flash, `None` if it doesn't answer, or on the chip's flash, and
-/// returns the response to send. `buffer` holds the data a read answers with, and what is read
+/// Does `request` on the NOR flash or on the chip's flash, and returns the response to send.
+///
+/// `nor` is the NOR flash, any `NorFlash` with 1-byte reads and writes, with the JEDEC ID it
+/// answered with, which [`Op::Hello`]'s reply reports: `None` if it doesn't answer. `buffer` holds the data a read answers with, and what is read
 /// back after a program or an erase.
 ///
 /// The caller does the rest once the response is sent: switches to the baud rate of an
 /// [`Op::Hello`] answered with [`Reply::Hello`], and resets after an [`Op::Restart`].
-pub fn serve<'b, F: ServerFlash, C: ServerChipFlash>(
-    nor: Option<&mut F>,
+pub fn serve<'b, F: NorFlash, C: ServerChipFlash>(
+    nor: Option<(&mut F, [u8; 3])>,
     chip: &mut C,
     request: &Request,
     buffer: &'b mut [u8; MAX_DATA],
 ) -> Response<'b> {
     let result = match (request.op.clone(), nor) {
-        (Op::Hello { baud }, nor) => hello(nor.as_deref(), baud),
+        (Op::Hello { baud }, nor) => {
+            hello(nor.map(|(nor, jedec_id)| describe(nor, jedec_id)), baud)
+        }
         (Op::Restart, _) => Ok(Reply::Done),
         (Op::EraseChip { sector }, _) => erase_chip(chip, sector, buffer),
         (Op::ProgramChip { addr, data }, _) => program_chip(chip, addr, data, buffer),
         (_, None) => Err(Fault::Flash),
-        (Op::Read { addr, len }, Some(nor)) => read(nor, addr, len.into(), buffer),
+        (Op::Read { addr, len }, Some((nor, _))) => read(nor, addr, len.into(), buffer),
         (
             Op::ReadStrided {
                 addr,
@@ -51,10 +49,10 @@ pub fn serve<'b, F: ServerFlash, C: ServerChipFlash>(
                 stride,
                 count,
             },
-            Some(nor),
+            Some((nor, _)),
         ) => read_strided(nor, addr, len.into(), stride, count.into(), buffer),
-        (Op::Program { addr, data }, Some(nor)) => program(nor, addr, data, buffer),
-        (Op::Erase { addr, sectors }, Some(nor)) => erase(nor, addr, sectors, buffer),
+        (Op::Program { addr, data }, Some((nor, _))) => program(nor, addr, data, buffer),
+        (Op::Erase { addr, sectors }, Some((nor, _))) => erase(nor, addr, sectors, buffer),
     };
     Response {
         seq: request.seq,
@@ -62,22 +60,26 @@ pub fn serve<'b, F: ServerFlash, C: ServerChipFlash>(
     }
 }
 
-fn hello<'b, F: ServerFlash>(nor: Option<&F>, baud: u32) -> Result<Reply<'b>, Fault> {
+fn hello<'b>(nor: Option<Nor>, baud: u32) -> Result<Reply<'b>, Fault> {
     if !BAUD_RATES.contains(&baud) {
         return Err(Fault::BadRequest);
     }
     Ok(Reply::Hello(Info {
         version: VERSION,
-        nor: nor.map(|nor| Nor {
-            jedec_id: nor.jedec_id(),
-            capacity: nor.capacity() as u32,
-            sector_size: F::ERASE_SIZE as u32,
-            page_size: PAGE_SIZE,
-        }),
+        nor,
     }))
 }
 
-fn read<'b, F: ServerFlash>(
+fn describe<F: NorFlash>(nor: &F, jedec_id: [u8; 3]) -> Nor {
+    Nor {
+        jedec_id,
+        capacity: nor.capacity() as u32,
+        sector_size: F::ERASE_SIZE as u32,
+        page_size: PAGE_SIZE,
+    }
+}
+
+fn read<'b, F: NorFlash>(
     flash: &mut F,
     addr: u32,
     len: usize,
@@ -88,7 +90,7 @@ fn read<'b, F: ServerFlash>(
     Ok(Reply::Data(data))
 }
 
-fn read_strided<'b, F: ServerFlash>(
+fn read_strided<'b, F: NorFlash>(
     flash: &mut F,
     addr: u32,
     len: usize,
@@ -110,7 +112,7 @@ fn read_strided<'b, F: ServerFlash>(
     Ok(Reply::Data(data))
 }
 
-fn program<'b, F: ServerFlash>(
+fn program<'b, F: NorFlash>(
     flash: &mut F,
     addr: u32,
     data: &[u8],
@@ -125,7 +127,7 @@ fn program<'b, F: ServerFlash>(
     Ok(Reply::Crc(CRC32.checksum(read_back)))
 }
 
-fn erase<'b, F: ServerFlash>(
+fn erase<'b, F: NorFlash>(
     flash: &mut F,
     addr: u32,
     sectors: u16,
@@ -246,12 +248,6 @@ mod tests {
         }
     }
 
-    impl ServerFlash for RamFlash {
-        fn jedec_id(&self) -> [u8; 3] {
-            [0xEF, 0x40, 0x15]
-        }
-    }
-
     /// The STM32F413's flash, in RAM.
     struct RamChip(Vec<u8>);
 
@@ -288,7 +284,7 @@ mod tests {
         buffer: &'b mut [u8; MAX_DATA],
     ) -> Result<Reply<'b>, Fault> {
         let response = serve(
-            Some(flash),
+            Some((flash, [0xEF, 0x40, 0x15])),
             &mut RamChip::new(),
             &Request { seq: 9, op },
             buffer,

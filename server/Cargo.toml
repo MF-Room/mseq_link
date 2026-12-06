@@ -1,21 +1,22 @@
 [package]
-name = "mseq_objshelf_link_server"
+name = "mseq_link_server"
 version = "0.1.0"
 edition = "2024"
 authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussche@gmail.com>"]
-description = "The NOR server that mseq_objshelf_link loads into the MSeq board's RAM."
+description = "The server that mseq_link loads into the MSeq board's RAM: it writes the chip's flash and the NOR flash."
 license = "LGPL-2.1-only"
-repository = "https://github.com/MF-Room/mseq_objshelf_link"
+repository = "https://github.com/MF-Room/mseq_link"
 publish = false
 
 [dependencies]
-mseq_objshelf_link_protocol = { path = "../protocol" }
+mseq_link_protocol = { path = "../protocol" }
+# The screen's and the NOR flash's drivers, mseq_rt's. From git until 0.1.0 is on crates.io.
+mseq_drivers = { version = "0.1.0", git = "https://github.com/MF-Room/mseq_drivers", rev = "f2c059da7296fac38dc7869487549520e532871f" }
 cortex-m = { version = "0.7.10", features = ["critical-section-single-core"] }
 # Run from RAM: the reset handler sets the vector table and the stack pointer itself, whoever
 # jumps to it.
 cortex-m-rt = { version = "0.7.7", features = ["set-sp", "set-vtor"] }
 stm32f4xx-hal = { version = "0.23.0", features = ["stm32f413"] }
-embedded-graphics = "0.8.2"
 embedded-hal = "1.0.0"
 embedded-hal-bus = "0.3.0"
 embedded-storage = "0.3.2"

@@ -3,7 +3,7 @@
 //! Straight on the registers, for the baud rate changes the HAL's `Serial` doesn't make.
 
 use cortex_m::peripheral::DWT;
-use mseq_objshelf_link_protocol::frame::DELIMITER;
+use mseq_link_protocol::frame::DELIMITER;
 use stm32f4xx_hal::pac::USART1;
 
 /// What [`Uart::receive_frame`] got.

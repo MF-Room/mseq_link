@@ -4,6 +4,7 @@
 //! | Function | Pins | Peripheral |
 //! |---|---|---|
 //! | Link to the PC: USB-C, through the CP2102N | PA9 TX, PA10 RX | USART1 |
+//! | The app's flash: the STM32F413's own, 1.5 MiB | | FLASH |
 //! | NOR flash (W25Q16JV, 2 MiB) | PB13 SCK, PB14 MISO, PB15 MOSI, PB12 CS | SPI2 |
 //! | FRAM, kept deselected | PB10 CS, pulled up | SPI2 |
 //! | Screen (SSD1309 OLED, 128 × 64, header J1), if plugged in | PB6 SCL, PB7 SDA | I2C1, 400 kHz, pulled up on the module |
@@ -11,7 +12,10 @@
 use embedded_hal::delay::DelayNs;
 use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
 use embedded_storage::nor_flash::ReadNorFlash;
-use mseq_objshelf_link_protocol::{START_BAUD, ServerFlash};
+use mseq_drivers::i2c::free_bus;
+use mseq_drivers::ssd1309::Ssd1309;
+use mseq_drivers::w25q16jv::W25q16jv;
+use mseq_link_protocol::START_BAUD;
 use stm32f4xx_hal::{
     dwt::DwtExt,
     gpio::{Output, PB6, PB7, PB12, PinState, Pull, Speed},
@@ -22,10 +26,9 @@ use stm32f4xx_hal::{
     spi::{Mode, Phase, Polarity, Spi},
 };
 
+use crate::chip_flash::ChipFlash;
 use crate::screen::Screen;
-use crate::ssd1309::Ssd1309;
 use crate::uart::Uart;
-use crate::w25q16jv::W25q16jv;
 
 /// The system clock, mseq_rt's, which the cycle counter counts: USART1 gets it too, on APB2.
 pub const SYSCLK_HZ: u32 = 96_000_000;
@@ -40,12 +43,14 @@ pub struct Board {
     pub uart: Uart,
     /// `None` if the flash didn't answer, or its write protection could not be cleared.
     pub flash: Option<Flash>,
+    /// The chip's own flash, the app's.
+    pub chip: ChipFlash,
     /// Shows that the server waits, at [`START_BAUD`].
     pub screen: Screen,
 }
 
 /// Sets the chip up as the server needs it, whatever the ROM bootloader left: no interrupts, the
-/// clocks, the link, the flash and the screen.
+/// clocks, the link, the flashes and the screen.
 pub fn init() -> Board {
     // The server polls: no interrupt may reach its vector table, the default handlers' only.
     cortex_m::interrupt::disable();
@@ -103,12 +108,14 @@ pub fn init() -> Board {
     Board {
         uart,
         flash,
+        chip: ChipFlash::new(dp.FLASH),
         screen,
     }
 }
 
-/// I2C1, if both lines are idle high, as the OLED module's pull-ups hold them: `None` without the
-/// module, as the HAL's I2C would wait on the bus forever. As mseq_rt's `oled::bus`.
+/// I2C1, if both lines are idle high, as the OLED module's pull-ups hold them, once [`free_bus`]
+/// ended a transfer that a reset cut: `None` without the module, as the HAL's I2C would wait on the
+/// bus forever. As mseq_rt's `oled::bus`.
 fn i2c(
     i2c1: I2C1,
     scl: PB6,
@@ -116,13 +123,14 @@ fn i2c(
     rcc: &mut Rcc,
     delay: &mut impl DelayNs,
 ) -> Option<I2c<I2C1>> {
-    // Against the internal pull-downs, which only the module's pull-ups overcome.
-    let scl = scl.into_pull_down_input();
-    let sda = sda.into_pull_down_input();
-    delay.delay_us(10);
-    if !(scl.is_high() && sda.is_high()) {
-        return None;
-    }
+    // Released, against the internal pull-downs, which only the module's pull-ups overcome.
+    let mut scl = scl
+        .into_open_drain_output_in_state(PinState::High)
+        .internal_resistor(Pull::Down);
+    let mut sda = sda
+        .into_open_drain_output_in_state(PinState::High)
+        .internal_resistor(Pull::Down);
+    free_bus(&mut scl, &mut sda, delay).ok()?;
     // A change of mode keeps the pull-downs, which would weaken the high level.
     let scl = scl
         .into_alternate::<4>()

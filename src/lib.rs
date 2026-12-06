@@ -1,15 +1,17 @@
-//! Read and write the objects of the MSeq board's objshelf store from a PC, through the board's
-//! USB-C port.
+//! Program the MSeq board from a PC, through its USB-C port alone: its app, into the chip's flash,
+//! and the objects of its objshelf store, on its NOR flash.
 //!
-//! The board's store is an [objshelf](https://crates.io/crates/objshelf) store on its NOR flash,
-//! which mseq_rt apps read and write. This crate reaches it without any of the board's firmware:
-//! [`Board::connect`] uploads a small NOR server into the board's RAM through the STM32's ROM
-//! bootloader and starts it, and [`Board::mount`] runs objshelf's NOR backend on the PC, over that
-//! server. The store's format is objshelf's own, as the board's firmware sees it, and the app in
-//! the board's flash stays as it was. [`Board::restart`] then boots it.
+//! [`Board::connect`] uploads a small server into the board's RAM through the STM32's ROM
+//! bootloader, and starts it: it runs nothing of the board's firmware. Then:
+//!
+//! - [`Board::program_app`] writes an app, the ELF that cargo builds for the board, into the
+//!   chip's flash;
+//! - [`Board::mount`] runs objshelf's NOR backend on the PC, over the server: the store is the one
+//!   mseq_rt apps see, in objshelf's own format;
+//! - [`Board::restart`] boots the app.
 //!
 //! ```no_run
-//! use mseq_objshelf_link::{Board, Options};
+//! use mseq_link::{Board, Options};
 //! use serde::{Deserialize, Serialize};
 //!
 //! #[derive(Serialize, Deserialize, get_size2::GetSize)]
@@ -19,19 +21,22 @@
 //!
 //! // Start the board's bootloader first: hold BOOT, press and release RESET, release BOOT.
 //! let board = Board::connect(&Options::default())?;
+//! board.program_app(&std::fs::read("target/thumbv7em-none-eabihf/release/app")?)?;
 //! let mut shelf = board.mount(None)?;
 //! shelf.insert("settings", Settings { tempo: 120 })?;
 //! let settings: Settings = shelf.read("settings")?;
 //! shelf.unmount()?;
 //! board.restart()?;
-//! # Ok::<(), mseq_objshelf_link::Error>(())
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! The types of the objects are the app's: an app reads an object with the type it was inserted
 //! with, and objshelf tells them apart by name (see objshelf's `type_tag`).
 
+mod app;
 mod board;
 mod bootloader;
+mod elf;
 mod error;
 mod flash;
 mod link;
@@ -45,7 +50,7 @@ mod tests;
 pub use board::{Board, Options};
 pub use error::{Error, LinkError};
 pub use flash::RemoteFlash;
-pub use mseq_objshelf_link_protocol::Info;
+pub use mseq_link_protocol::{Info, Nor};
 pub use objshelf::backend::{Usage, Wear};
 pub use objshelf::{MAX_NAME_LEN, Storable};
 pub use shelf::Shelf;

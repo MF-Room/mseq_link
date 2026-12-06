@@ -1,23 +1,23 @@
-//! The NOR server: what mseq_objshelf_link uploads into the MSeq board's SRAM through the ROM
-//! bootloader, and starts. It serves the board's NOR flash to the PC over USART1, the USB-C port's,
-//! until the PC restarts the board: `mseq_objshelf_link_protocol::serve` does each request.
+//! The server: what mseq_link uploads into the MSeq board's SRAM through the ROM bootloader, and
+//! starts. It serves the board's flashes to the PC over USART1, the USB-C port's, until the PC
+//! restarts the board: the NOR flash, which holds the app's store, and the chip's own, which holds
+//! the app. `mseq_link_protocol::serve` does each request.
 //!
-//! It runs from RAM, at `0x2000_8000` (`memory.x`), and leaves the app in the internal flash
-//! alone. It polls, with every interrupt off. The OLED, if the board has one, shows what it does
+//! It runs from RAM, at `0x2000_8000` (`memory.x`): the chip's flash can be erased and programmed
+//! under it. It polls, with every interrupt off. The OLED, if the board has one, shows what it does
 //! (`screen`).
 
 #![no_std]
 #![no_main]
 
 mod board;
+mod chip_flash;
 mod screen;
-mod ssd1309;
 mod uart;
-mod w25q16jv;
 
 use cortex_m_rt::entry;
-use mseq_objshelf_link_protocol::{
-    Fault, MAX_DATA, Op, Reply, Request, Response,
+use mseq_link_protocol::{
+    MAX_DATA, Op, Reply, Request,
     frame::{self, MAX_FRAME, MAX_MESSAGE},
     serve,
 };
@@ -51,13 +51,11 @@ fn main() -> ! {
         let Ok(request) = frame::decode::<Request>(&mut received[..len]) else {
             continue;
         };
-        let response = match board.flash.as_mut() {
-            Some(flash) => serve(flash, &request, &mut data),
-            None => Response {
-                seq: request.seq,
-                result: Err(Fault::Flash),
-            },
-        };
+        let nor = board.flash.as_mut().map(|flash| {
+            let jedec_id = flash.jedec_id();
+            (flash, jedec_id)
+        });
+        let response = serve(nor, &mut board.chip, &request, &mut data);
         // While the PC waits for the response: it sends nothing meanwhile.
         board.screen.record(&request.op, &response.result);
         if let Ok(len) = frame::encode(&response, &mut scratch, &mut sent) {
@@ -67,7 +65,7 @@ fn main() -> ! {
             (Op::Hello { baud }, Ok(Reply::Hello(_))) => board.uart.set_baud(*baud),
             (Op::Restart, _) => {
                 // The response out first.
-                board.uart.set_baud(mseq_objshelf_link_protocol::START_BAUD);
+                board.uart.set_baud(mseq_link_protocol::START_BAUD);
                 board::restart();
             }
             _ => {}

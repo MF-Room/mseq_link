@@ -1,4 +1,4 @@
-//! Builds the NOR server, `server/`, for the board, and embeds it: the library uploads it into the
+//! Builds the server, `server/`, for the board, and embeds it: the library uploads it into the
 //! board's RAM through the ROM bootloader.
 //!
 //! The server is built by cargo, in `server/` so that its `.cargo/config.toml` (target, linker
@@ -10,8 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use object::read::elf::ProgramHeader;
-use object::{Object, ObjectSegment};
+#[path = "src/elf.rs"]
+mod elf;
 
 /// The bootloader's RAM, which the server must leave alone: the first 12 KiB, rounded up.
 const LOWEST_LOAD_ADDRESS: u64 = 0x2000_4000;
@@ -26,6 +26,7 @@ fn main() {
         "server/build.rs",
         "server/memory.x",
         "server/.cargo/config.toml",
+        "src/elf.rs",
         "protocol/src",
         "protocol/Cargo.toml",
     ] {
@@ -65,21 +66,13 @@ fn build_server(dir: &Path, target_dir: &Path) -> PathBuf {
         .status()
         .expect("running cargo for the server");
     assert!(status.success(), "building the server (server/) failed");
-    target_dir.join("thumbv7em-none-eabihf/release/mseq_objshelf_link_server")
+    target_dir.join("thumbv7em-none-eabihf/release/mseq_link_server")
 }
 
 /// The ELF's loaded segments, at their load addresses, as one image: its start and its bytes.
 fn load_image(elf: &Path) -> (u32, Vec<u8>) {
     let data = fs::read(elf).unwrap();
-    let file = object::File::parse(&*data).unwrap();
-    let segments: Vec<_> = file
-        .segments()
-        .filter_map(|segment| {
-            let bytes = segment.data().unwrap();
-            let (address, _) = segment.file_range();
-            (!bytes.is_empty()).then(|| (load_address(&file, address, segment.address()), bytes))
-        })
-        .collect();
+    let segments = elf::loaded_segments(&data).unwrap();
     let start = segments.iter().map(|(address, _)| *address).min().unwrap();
     let end = segments
         .iter()
@@ -96,19 +89,4 @@ fn load_image(elf: &Path) -> (u32, Vec<u8>) {
         image[offset..offset + bytes.len()].copy_from_slice(bytes);
     }
     (start as u32, image)
-}
-
-/// The physical (load) address of the segment at `file_offset`: `.data`'s is in the image, past
-/// the code, while its virtual address is where it is copied to at startup.
-fn load_address(file: &object::File, file_offset: u64, virtual_address: u64) -> u64 {
-    match file {
-        object::File::Elf32(elf) => {
-            let endian = elf.endian();
-            elf.elf_program_headers()
-                .iter()
-                .find(|header| u64::from(header.p_offset(endian)) == file_offset)
-                .map_or(virtual_address, |header| header.p_paddr(endian).into())
-        }
-        _ => virtual_address,
-    }
 }

@@ -17,4 +17,8 @@ test:
 hil:
 	scripts/hil.sh
 
-.PHONY: lint test hil
+# On the board, through its USB-C port alone, as an end user, pressing BOOT and RESET when asked.
+hil_usb:
+	scripts/hil.sh --usb
+
+.PHONY: lint test hil hil_usb

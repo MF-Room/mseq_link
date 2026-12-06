@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use embedded_storage::nor_flash::{
     ErrorType, NorFlash, ReadNorFlash, check_erase, check_read, check_write,
 };
-use mseq_objshelf_link_protocol::{CRC32, Info, MAX_DATA, MAX_ERASE_SECTORS, Op};
+use mseq_link_protocol::{CRC32, MAX_DATA, MAX_ERASE_SECTORS, Nor, Op};
 
 use crate::error::LinkError;
 use crate::link::{Answer, Link};
@@ -35,12 +35,12 @@ pub struct RemoteFlash {
 }
 
 impl RemoteFlash {
-    pub(crate) fn new(link: Arc<Mutex<Link>>, info: &Info) -> Self {
-        let capacity = info.capacity as usize;
-        let page_size = info.page_size as usize;
+    pub(crate) fn new(link: Arc<Mutex<Link>>, nor: &Nor) -> Self {
+        let capacity = nor.capacity as usize;
+        let page_size = nor.page_size as usize;
         Self {
             link,
-            sector_size: info.sector_size as usize,
+            sector_size: nor.sector_size as usize,
             page_size,
             copy: vec![0xFF; capacity],
             known: vec![false; capacity / page_size],
@@ -226,7 +226,7 @@ impl NorFlash for RemoteFlash {
 /// The `check_*` helpers' errors: out of bounds, or not aligned.
 fn kind_error(kind: embedded_storage::nor_flash::NorFlashErrorKind) -> LinkError {
     use embedded_storage::nor_flash::NorFlashErrorKind;
-    use mseq_objshelf_link_protocol::Fault;
+    use mseq_link_protocol::Fault;
     LinkError::Fault(match kind {
         NorFlashErrorKind::NotAligned => Fault::NotAligned,
         _ => Fault::OutOfBounds,

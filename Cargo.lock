@@ -291,12 +291,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "mseq_objshelf_link"
+name = "mseq_link"
 version = "0.1.0"
 dependencies = [
  "embedded-storage",
  "get-size2",
- "mseq_objshelf_link_protocol",
+ "mseq_link_protocol",
  "object",
  "objshelf",
  "postcard",
@@ -306,7 +306,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mseq_objshelf_link_protocol"
+name = "mseq_link_protocol"
 version = "0.1.0"
 dependencies = [
  "cobs 0.5.1",

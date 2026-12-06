@@ -1,5 +1,5 @@
 //! A board on the PC, behind a fake serial port: its ROM bootloader (AN3155, the commands this
-//! crate sends), then the server's `serve` over a flash in RAM, as the board runs them.
+//! crate sends), then the server's `serve` over flashes in RAM, as the board runs them.
 
 use std::collections::VecDeque;
 use std::io;
@@ -9,8 +9,8 @@ use std::time::Duration;
 use embedded_storage::nor_flash::{
     ErrorType, NorFlash, NorFlashErrorKind, ReadNorFlash, check_erase, check_read, check_write,
 };
-use mseq_objshelf_link_protocol::{
-    Op, Reply, Request, START_BAUD, ServerFlash,
+use mseq_link_protocol::{
+    CHIP_CAPACITY, Fault, Op, Reply, Request, START_BAUD, ServerChipFlash, chip_sector,
     frame::{self, DELIMITER, MAX_FRAME, MAX_MESSAGE},
     serve,
 };
@@ -92,9 +92,44 @@ impl NorFlash for RamFlash {
     }
 }
 
-impl ServerFlash for RamFlash {
-    fn jedec_id(&self) -> [u8; 3] {
-        [0xEF, 0x40, 0x15]
+/// The STM32F413's flash, in RAM, with what was done to it.
+pub(crate) struct RamChip {
+    pub(crate) data: Vec<u8>,
+    /// The sectors erased, in order.
+    pub(crate) erased: Vec<u8>,
+    /// Where each program started, in order.
+    pub(crate) programmed: Vec<u32>,
+    /// Programs left that fail: their first word stays as it was.
+    pub(crate) failing_programs: usize,
+}
+
+impl ServerChipFlash for RamChip {
+    fn erase_sector(&mut self, sector: u8) -> Result<(), Fault> {
+        let range = chip_sector(sector).unwrap();
+        self.data[range.start as usize..range.end as usize].fill(0xFF);
+        self.erased.push(sector);
+        Ok(())
+    }
+
+    fn program(&mut self, offset: u32, data: &[u8]) -> Result<(), Fault> {
+        let skip = if self.failing_programs > 0 {
+            self.failing_programs -= 1;
+            4
+        } else {
+            0
+        };
+        let start = offset as usize;
+        let cells = &mut self.data[start..start + data.len()];
+        for (cell, byte) in cells.iter_mut().zip(data).skip(skip) {
+            *cell &= byte;
+        }
+        self.programmed.push(offset);
+        Ok(())
+    }
+
+    fn read(&mut self, offset: u32, bytes: &mut [u8]) {
+        let start = offset as usize;
+        bytes.copy_from_slice(&self.data[start..start + bytes.len()]);
     }
 }
 
@@ -111,6 +146,12 @@ pub(crate) enum State {
 pub(crate) struct FakeBoard {
     pub(crate) state: State,
     pub(crate) flash: RamFlash,
+    /// Whether the NOR flash answers.
+    pub(crate) nor_answers: bool,
+    pub(crate) chip: RamChip,
+    /// Running its app, the bootloader's sync bytes it gets until the user presses BOOT and
+    /// RESET: the last is lost, sent as the bootloader starts.
+    pub(crate) syncs_until_bootloader: Option<usize>,
     pub(crate) product_id: u16,
     pub(crate) ram: Vec<u8>,
     /// Responses left that the server sends, but the PC doesn't get.
@@ -129,6 +170,14 @@ impl FakeBoard {
         Arc::new(Mutex::new(Self {
             state: State::Bootloader { synced: false },
             flash: RamFlash::new(),
+            nor_answers: true,
+            chip: RamChip {
+                data: vec![0xFF; CHIP_CAPACITY as usize],
+                erased: Vec::new(),
+                programmed: Vec::new(),
+                failing_programs: 0,
+            },
+            syncs_until_bootloader: None,
             product_id: 0x0463,
             ram: vec![0; RAM_SIZE],
             lost_responses: 0,
@@ -146,6 +195,19 @@ impl FakeBoard {
 
     fn receive(&mut self, bytes: &[u8], baud: u32, parity: Parity) {
         match self.state {
+            State::App if (baud, parity) == (START_BAUD, Parity::Even) => {
+                for _ in bytes.iter().filter(|&&byte| byte == 0x7F) {
+                    match &mut self.syncs_until_bootloader {
+                        Some(0 | 1) => {
+                            self.syncs_until_bootloader = None;
+                            self.enter_bootloader();
+                            return;
+                        }
+                        Some(left) => *left -= 1,
+                        None => {}
+                    }
+                }
+            }
             State::App => {}
             State::Bootloader { .. } if (baud, parity) == (START_BAUD, Parity::Even) => {
                 for &byte in bytes {
@@ -238,8 +300,11 @@ impl FakeBoard {
             return;
         };
         self.requests += 1;
-        let mut data = [0; mseq_objshelf_link_protocol::MAX_DATA];
-        let response = serve(&mut self.flash, &request, &mut data);
+        let mut data = [0; mseq_link_protocol::MAX_DATA];
+        let nor = self
+            .nor_answers
+            .then_some((&mut self.flash, [0xEF, 0x40, 0x15]));
+        let response = serve(nor, &mut self.chip, &request, &mut data);
         if self.lost_responses > 0 {
             self.lost_responses -= 1;
         } else {

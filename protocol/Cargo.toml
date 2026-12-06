@@ -1,11 +1,11 @@
 [package]
-name = "mseq_objshelf_link_protocol"
+name = "mseq_link_protocol"
 version = "0.1.0"
 edition = "2024"
 authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussche@gmail.com>"]
-description = "The protocol between mseq_objshelf_link, on the PC, and its NOR server, on the MSeq board."
+description = "The protocol between mseq_link, on the PC, and its server, on the MSeq board."
 license = "LGPL-2.1-only"
-repository = "https://github.com/MF-Room/mseq_objshelf_link"
+repository = "https://github.com/MF-Room/mseq_link"
 publish = false
 
 [dependencies]

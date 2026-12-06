@@ -1,5 +1,7 @@
 # mseq_link
 
+[![crates.io](https://img.shields.io/crates/v/mseq_link.svg)](https://crates.io/crates/mseq_link)
+[![docs.rs](https://img.shields.io/docsrs/mseq_link)](https://docs.rs/mseq_link)
 [![CI](https://github.com/MF-Room/mseq_link/actions/workflows/ci.yml/badge.svg)](https://github.com/MF-Room/mseq_link/actions/workflows/ci.yml)
 [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1-blue.svg)](LICENSE)
 
@@ -19,7 +21,7 @@ alone, with no debug probe:
 
 ```toml
 [dependencies]
-mseq_link = { git = "https://github.com/MF-Room/mseq_link" }
+mseq_link = "0.1.0"
 serde = { version = "1", features = ["derive"] }
 get-size2 = { version = "0.11", features = ["derive"] }
 ```
@@ -111,12 +113,15 @@ crates, as its firmware reads them.
 ```bash
 make lint      # rustfmt and clippy: the library, the protocol, the server, the HIL helper
 make test      # against a fake board: its bootloader, then the server over flashes in RAM
+make server    # rebuilds the server's image, src/server.elf
 make hil       # on the board, with an STLink, unattended (tests/hil/run.sh)
 make hil_usb   # on the board, through its USB-C port alone, as an end user
 ```
 
-The server needs the `thumbv7em-none-eabihf` target. Both HIL runs need the board's USB-C port on
-the host.
+The library embeds the server already built, `src/server.elf`, so that the crate builds without the
+board's target. After changing `server/` or `protocol/`, rebuild it with `make server`: until then,
+`make lint` and the HIL runs fail. Building the server and linting need the `thumbv7em-none-eabihf`
+target. Both HIL runs need the board's USB-C port on the host.
 
 - **`make hil`** also needs an STLink on the board, for the setup only: it flashes
   [`tests/hil/enter_bootloader`](tests/hil/enter_bootloader) in place of the board's app, which

@@ -6,7 +6,8 @@ authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussc
 description = "The protocol between mseq_link, on the PC, and its server, on the MSeq board."
 license = "LGPL-2.1-only"
 repository = "https://github.com/MF-Room/mseq_link"
-publish = false
+categories = ["embedded", "no-std"]
+keywords = ["mseq", "stm32", "serial", "protocol"]
 
 [dependencies]
 cobs = { version = "0.5.1", default-features = false }

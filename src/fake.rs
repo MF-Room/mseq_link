@@ -15,8 +15,8 @@ use mseq_link_protocol::{
     serve,
 };
 
-use crate::board::server;
 use crate::link::{Parity, Port};
+use crate::server;
 
 const RAM_START: u32 = 0x2000_0000;
 const RAM_SIZE: usize = 320 << 10;
@@ -283,9 +283,9 @@ impl FakeBoard {
 
     /// Jumps to `address`: the server, if it is what the RAM holds there.
     fn go(&mut self, address: u32) {
-        let start = (address - RAM_START) as usize;
-        assert_eq!(address, server::LOAD_ADDRESS);
-        assert_eq!(&self.ram[start..start + server::IMAGE.len()], server::IMAGE);
+        let (start, server) = ((address - RAM_START) as usize, &*server::IMAGE);
+        assert_eq!(address, server.address);
+        assert_eq!(&self.ram[start..start + server.bytes.len()], server.bytes);
         self.state = State::Server { baud: START_BAUD };
     }
 

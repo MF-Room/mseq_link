@@ -14,11 +14,8 @@ use crate::bootloader;
 use crate::error::{Error, LinkError};
 use crate::flash::RemoteFlash;
 use crate::link::{Link, Parity, Port};
+use crate::server;
 use crate::shelf::Shelf;
-
-pub(crate) mod server {
-    include!(concat!(env!("OUT_DIR"), "/server.rs"));
-}
 
 /// The USB vendor and product IDs of the board's CP2102N, behind its USB-C port.
 const USB_ID: (u16, u16) = (0x10C4, 0xEA60);
@@ -166,8 +163,9 @@ impl Board {
     /// Uploads the server through the bootloader, synced on `port`, and starts it at `baud`.
     fn start(mut port: Box<dyn Port>, baud: u32) -> Result<Self, Error> {
         bootloader::check_chip(&mut *port)?;
-        bootloader::write(&mut *port, server::LOAD_ADDRESS, server::IMAGE)?;
-        bootloader::go(&mut *port, server::LOAD_ADDRESS)?;
+        let server = &*server::IMAGE;
+        bootloader::write(&mut *port, server.address, &server.bytes)?;
+        bootloader::go(&mut *port, server.address)?;
         port.configure(START_BAUD, Parity::None)?;
         let mut link = Link::new(port, START_BAUD);
         // The server sets its clocks and its flash up first: up to 500 ms when the flash is still

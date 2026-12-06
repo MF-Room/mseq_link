@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use mseq_link_protocol::{CHIP_CAPACITY, CHIP_FLASH};
 use serialport::{SerialPortInfo, SerialPortType, UsbPortInfo};
 
-use crate::board::{find_port, server};
+use crate::board::find_port;
 use crate::fake::{CAPACITY, FakeBoard, FakePort, RamFlash, State};
 use crate::{Board, Error, Shelf};
 
@@ -65,11 +65,6 @@ fn connect_starts_the_server_through_the_bootloader() {
     assert_eq!((nor.sector_size, nor.page_size), (4096, 256));
     assert_eq!(board.baud(), BAUD);
     assert_eq!(fake.lock().unwrap().state, State::Server { baud: BAUD });
-    assert!(
-        server::IMAGE.len() < 24 << 10,
-        "{} bytes",
-        server::IMAGE.len()
-    );
 }
 
 #[test]

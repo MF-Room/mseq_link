@@ -1,5 +1,5 @@
 //! The bytes an ELF loads, at their load addresses: an app's, which the library writes into the
-//! chip's flash, and the server's, which the build script embeds. Shared by both, with `#[path]`.
+//! chip's flash, and the server's, which it uploads into the board's RAM.
 
 use object::read::elf::ProgramHeader;
 use object::{Object, ObjectSegment};

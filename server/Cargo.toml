@@ -22,7 +22,7 @@ embedded-hal-bus = "0.3.0"
 embedded-storage = "0.3.2"
 panic-halt = "1.0.0"
 
-# The library's build script builds it with `--release`, and uploads it at 115200 baud: small.
+# Small: the library uploads it at 115200 baud.
 [profile.release]
 codegen-units = 1
 debug = true
@@ -30,3 +30,9 @@ incremental = false
 lto = true
 opt-level = "s"
 panic = "abort"
+
+# The image the library embeds, src/server.elf (`make server`): release, with its symbols and debug
+# info stripped at the link, so that its code is the release build's, byte for byte.
+[profile.image]
+inherits = "release"
+strip = true

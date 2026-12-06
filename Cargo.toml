@@ -8,16 +8,18 @@ license = "LGPL-2.1-only"
 repository = "https://github.com/MF-Room/mseq_link"
 categories = ["embedded", "hardware-support"]
 keywords = ["mseq", "objshelf", "nor-flash", "stm32", "bootloader"]
-# The build script builds server/, a package of its own that a published crate would leave out.
-publish = false
+# The board's tools, CI and the README's schematic stay in the repository; the hardware tests ship,
+# ignored unless run on the board. server/ and protocol/, packages of their own, are left out
+# anyway: the server is in src/server.elf.
+exclude = ["/.github", "/Makefile", "/docs", "/tests/hil/run.sh", "/src/server.elf.sources"]
 
 [workspace]
 members = ["protocol"]
-# Built for the board: server/ by the build script, tests/hil/enter_bootloader by tests/hil/run.sh.
+# Built for the board: server/ by `make server`, tests/hil/enter_bootloader by tests/hil/run.sh.
 exclude = ["server", "tests/hil/enter_bootloader"]
 
 [dependencies]
-mseq_link_protocol = { path = "protocol" }
+mseq_link_protocol = { version = "0.1.0", path = "protocol" }
 # The version mseq_rt uses: the store's format on the flash is objshelf's.
 objshelf = "0.1.0"
 embedded-storage = "0.3.2"
@@ -26,9 +28,6 @@ postcard = { version = "1.1.3", features = ["alloc"] }
 # Without libudev, which only lists the ports.
 serialport = { version = "4.10.1", default-features = false }
 thiserror = "2.0.21"
-
-[build-dependencies]
-object = { version = "0.41.0", default-features = false, features = ["read_core", "elf", "std"] }
 
 [dev-dependencies]
 get-size2 = { version = "0.11.1", features = ["derive"] }

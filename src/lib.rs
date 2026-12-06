@@ -40,6 +40,7 @@ mod elf;
 mod error;
 mod flash;
 mod link;
+mod server;
 mod shelf;
 
 #[cfg(test)]

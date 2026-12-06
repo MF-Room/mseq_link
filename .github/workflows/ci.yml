@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The library's build script builds the server for the board.
+      # `make lint` checks the protocol and the server for the board.
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: thumbv7em-none-eabihf
@@ -39,3 +39,7 @@ jobs:
         run: cargo doc --workspace --locked --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
+
+      # The crates as published: the library builds from its package alone, without server/.
+      - name: package
+        run: cargo package --workspace --locked

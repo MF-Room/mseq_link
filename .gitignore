@@ -2,3 +2,7 @@ target/
 .DS_Store
 # macOS AppleDouble files, from the share the repo is checked out on
 ._*
+# The schematic's LaTeX outputs: only its source and its SVG are kept
+/docs/*.aux
+/docs/*.log
+/docs/*.pdf

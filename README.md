@@ -77,18 +77,24 @@ ROM bootloader, which nothing erases. Write the app again.
 
 ### Times
 
-On the board, at 2 Mbaud:
+Measured on the board, at 2 Mbaud:
 
 | Step | Time |
 |---|---|
-| Connecting through the bootloader (the server's upload, at 115200 baud) | 2.8 s |
-| Connecting to a server already running | 0.7 s |
-| Writing mseq_rt's demo, 161 KB, into the chip's flash | 3.9 s (stm32flash: about 25 s) |
-| Inserting 38 KiB | 1.1 s |
-| Mounting a store that held 415 KB of replaced objects | 6 s |
+| Connecting through the bootloader, uploading the server at 115200 baud | 2.8 s |
+| Connecting to a server still running from an earlier `Board` | 0.7 s |
+| Writing an app into the chip's flash: mseq_rt's demo, 161 KB | 3.9 s (stm32flash: about 25 s) |
+| Inserting one object of 38 KiB | 1.1 s |
+| Mounting the store | Grows with its garbage: 6 s with 415 KB of it |
 
-Each request also costs about 1 ms of round trip. Mounting reads each sector's header, then every
-page of the sectors the store has formatted, replaced objects included, at about 200 KB/s.
+**Why a mount can take seconds.** objshelf never writes over an object. An object removed and
+inserted again is written somewhere else, and its old copy stays on the flash as garbage until
+objshelf's garbage collection erases its sector. A mount reads every page of the sectors the store
+uses, garbage included, so the more the store has been written, the longer a mount takes. The 6 s
+store held 415 KB of garbage, most of it left by the hardware tests writing the same 38 KiB object
+again and again.
+
+Each request also waits about 1 ms for the board's answer.
 
 While the server runs, the board's OLED, if it has one, shows what it does: the flash, the link's
 baud rate, the request under way, and the bytes read and written so far.
@@ -119,32 +125,10 @@ crates, as its firmware reads them.
 
 ## How it works
 
-```text
-PC                                              MSeq board (STM32F413)
-Board ─ program_app ───────────────────────┐    ┌─ server, in RAM ─┬─ the chip's flash (the app)
-Shelf ─ objshelf NorBackend ─ RemoteFlash ─┤    │                  └─ W25Q16JV, SPI2 (the store)
-                                           USB-C (CP2102N) ─ USART1
-Board::connect ─ ROM bootloader protocol ──┘    └─ ROM bootloader: loads the server, starts it
-```
-
-* **The server** ([`server/`](server)) polls USART1 and serves its requests: hello; read, program
-  and erase of the NOR flash; erase and program of the chip's flash; restart. It runs from RAM at
-  `0x2000_8000`, past the bootloader's own RAM, so the chip's flash can be erased under it, and
-  knows nothing of objshelf. Its board specifics are in [`server/src/board.rs`](server/src/board.rs).
-  The build script builds it, and the library embeds it.
-* **The protocol** ([`protocol/`](protocol)): postcard messages with a CRC-32, in COBS frames. Every
-  request can be done again, so a lost or damaged response gets its request sent again. The link
-  starts at 115200 baud, the bootloader's, then switches to the rate asked: up to 3 Mbaud, the
-  CP2102N's most.
-* **`program_app`** takes the bytes the ELF loads into the chip's flash, `.data`'s initial values
-  included, and checks the vector table at its start. It erases the sectors the app covers, then
-  programs it 4 KiB at a time, 32 bits a word, the vector table's block last: the board answers each
-  erase and program with the CRC of what its flash then holds.
-* **`RemoteFlash`**, the `NorFlash` that objshelf runs on, keeps a copy of the pages it read, so
-  that objshelf's page reads don't each cost a round trip: mounting reads the sectors' headers 16
-  at a time, then the rest of each sector in use, a request each. A program or an erase goes to the
-  board, which answers with the CRC of what the flash then holds; a page whose CRC doesn't match is
-  forgotten, so that objshelf's own read-back sees the failure and writes it again elsewhere.
+<p align="center">
+  <img src="docs/architecture.svg"
+       alt="mseq_link: the PC uploads a server into the board's RAM through the ROM bootloader, then writes the app into the chip's flash and the objshelf store on the NOR flash through that server" width="100%">
+</p>
 
 ## Development
 

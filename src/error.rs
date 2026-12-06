@@ -7,6 +7,7 @@ use objshelf::backend::nor::NorError;
 /// Errors of the board and of its store.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// Listing the serial ports, or opening the board's, failed.
     #[error("serial port: {0}")]
     SerialPort(#[from] serialport::Error),
     /// Out of the CP2102N's rates.
@@ -41,6 +42,7 @@ pub enum Error {
     /// The chip isn't an STM32F413 or F423: not an MSeq board.
     #[error("not an MSeq board: its chip's product ID is {0:#05x}, not an STM32F413's (0x463)")]
     UnsupportedChip(u16),
+    /// The link to the board's server failed.
     #[error(transparent)]
     Link(#[from] LinkError),
     /// The board's NOR flash, which holds the store, doesn't answer.
@@ -85,6 +87,7 @@ pub enum Error {
     /// The store, on the flash: no space, a damaged object, a flash that failed.
     #[error("the store: {0:?}")]
     Store(NorError<LinkError>),
+    /// An object could not be serialized, or deserialized as the type asked for.
     #[error("serialization: {0}")]
     Serialization(#[from] postcard::Error),
 }
@@ -112,6 +115,7 @@ impl From<objshelf::Error<NorError<LinkError>>> for Error {
 /// Errors of the link to the board's server: what its flash fails with, in objshelf's eyes.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
+    /// Reading or writing the serial port failed.
     #[error("serial port: {0}")]
     Io(#[from] io::Error),
     /// No valid response after every try.

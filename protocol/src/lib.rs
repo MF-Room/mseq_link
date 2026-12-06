@@ -68,6 +68,7 @@ pub static CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 pub struct Request<'a> {
     /// The response carries it back: a response of another `seq` answers an earlier request.
     pub seq: u16,
+    /// What to do.
     #[serde(borrow)]
     pub op: Op<'a>,
 }
@@ -77,38 +78,62 @@ pub struct Request<'a> {
 pub enum Op<'a> {
     /// Answered with [`Reply::Hello`], at the current baud rate. The server then switches to
     /// `baud`, one of [`BAUD_RATES`].
-    Hello { baud: u32 },
+    Hello {
+        /// The baud rate to switch to.
+        baud: u32,
+    },
     /// Answered with [`Reply::Data`]: `len` bytes, at most [`MAX_DATA`], from `addr`.
-    Read { addr: u32, len: u16 },
+    Read {
+        /// Where the read starts, in the NOR flash.
+        addr: u32,
+        /// How many bytes to read.
+        len: u16,
+    },
     /// Answered with [`Reply::Data`]: `count` reads of `len` bytes, the first from `addr`, each
     /// `stride` bytes past the one before, at most [`MAX_DATA`] bytes in all. In one round trip,
     /// the first page of 16 sectors, which a mount reads alone, each.
     ReadStrided {
+        /// Where the first read starts, in the NOR flash.
         addr: u32,
+        /// How many bytes each read reads.
         len: u16,
+        /// How far each read starts from the one before, in bytes.
         stride: u32,
+        /// How many reads.
         count: u16,
     },
     /// Programs `data`, at most [`MAX_DATA`] bytes, from `addr`: NOR programming only clears bits.
     /// Answered with [`Reply::Crc`], the CRC of the range read back after programming.
     Program {
+        /// Where the program starts, in the NOR flash.
         addr: u32,
+        /// The bytes to program.
         #[serde(borrow)]
         data: &'a [u8],
     },
     /// Erases `sectors` sectors, from 1 to [`MAX_ERASE_SECTORS`], from `addr`, aligned on a
     /// sector. Answered with [`Reply::Crc`], the CRC of the range read back after the erase.
-    Erase { addr: u32, sectors: u16 },
+    Erase {
+        /// Where the erase starts, in the NOR flash.
+        addr: u32,
+        /// How many sectors to erase.
+        sectors: u16,
+    },
     /// Answered with [`Reply::Done`]. The server then resets the chip, which boots its app.
     Restart,
     /// Erases sector `sector` of the chip's flash (see [`chip_sector`]). Answered with
     /// [`Reply::Crc`], the CRC of the sector read back after the erase.
-    EraseChip { sector: u8 },
+    EraseChip {
+        /// The sector to erase, from 0 to [`CHIP_SECTORS`] - 1.
+        sector: u8,
+    },
     /// Programs `data`, at most [`MAX_DATA`] bytes, into the chip's flash from `addr`, counted from
     /// its start ([`CHIP_FLASH`]): both in whole words ([`CHIP_WORD`]). Programming only clears
     /// bits. Answered with [`Reply::Crc`], the CRC of the range read back after programming.
     ProgramChip {
+        /// Where the program starts, from the chip flash's start.
         addr: u32,
+        /// The bytes to program.
         #[serde(borrow)]
         data: &'a [u8],
     },
@@ -119,15 +144,21 @@ pub enum Op<'a> {
 pub struct Response<'a> {
     /// The request's.
     pub seq: u16,
+    /// The reply, or why the server could not do the request.
     #[serde(borrow)]
     pub result: Result<Reply<'a>, Fault>,
 }
 
+/// What the server answers a request it did with: each [`Op`] says which.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Reply<'a> {
+    /// The server, and the NOR flash it serves.
     Hello(Info),
+    /// The bytes read.
     Data(&'a [u8]),
+    /// The [`CRC32`] of the range read back.
     Crc(u32),
+    /// Done, with nothing to report.
     Done,
 }
 

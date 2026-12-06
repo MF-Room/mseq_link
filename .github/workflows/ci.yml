@@ -28,7 +28,8 @@ jobs:
             server
             hil/enter_bootloader
 
-      - name: lint
+      # rustfmt, and clippy with `-D warnings -D missing_docs`: every public item has a doc line.
+      - name: lint (rustfmt, clippy, missing docs)
         run: make lint
 
       - name: test

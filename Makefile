@@ -4,10 +4,10 @@ TARGET := thumbv7em-none-eabihf
 
 lint:
 	cargo fmt --all --check
-	cargo clippy --all-targets -- -D warnings
-	cd protocol && cargo clippy --target $(TARGET) -- -D warnings
-	cd server && cargo fmt --check && cargo clippy --release -- -D warnings
-	cd hil/enter_bootloader && cargo fmt --check && cargo clippy --release -- -D warnings
+	cargo clippy --all-targets -- -D warnings -D missing_docs
+	cd protocol && cargo clippy --target $(TARGET) -- -D warnings -D missing_docs
+	cd server && cargo fmt --check && cargo clippy --release -- -D warnings -D missing_docs
+	cd hil/enter_bootloader && cargo fmt --check && cargo clippy --release -- -D warnings -D missing_docs
 
 # Against a fake board: no hardware.
 test:

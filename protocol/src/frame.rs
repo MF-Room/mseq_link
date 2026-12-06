@@ -18,6 +18,7 @@ pub const MAX_MESSAGE: usize = MAX_DATA + 32;
 /// The longest frame: a message and its CRC, COBS-encoded, and the delimiter.
 pub const MAX_FRAME: usize = max_encoding_length(MAX_MESSAGE + 4) + 1;
 
+/// Why a message could not be encoded, or a frame decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameError {
     /// The message doesn't fit the buffers.

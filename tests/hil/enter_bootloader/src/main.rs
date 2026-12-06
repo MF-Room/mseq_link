@@ -1,6 +1,7 @@
-//! For the hardware tests (`scripts/hil.sh`): at each reset, jumps into the STM32's ROM bootloader,
-//! as holding BOOT during RESET does. Flashed in place of the board's app, it lets the tests start
-//! the server through the bootloader without anyone at the board, and again after each restart.
+//! For the hardware tests (`tests/hil/run.sh`): at each reset, jumps into the STM32's ROM
+//! bootloader, as holding BOOT during RESET does. Flashed in place of the board's app, it lets the
+//! tests start the server through the bootloader without anyone at the board, and again after each
+//! restart.
 
 #![no_std]
 #![no_main]

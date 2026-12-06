@@ -1,5 +1,5 @@
 //! The library on the MSeq board, through its USB-C port: ignored by `cargo test`, run by
-//! `scripts/hil.sh`, which sets the environment:
+//! `tests/hil/run.sh`, which sets the environment:
 //!
 //! - `HIL_MODE`: `probe` (`make hil`), where the board's app jumps into its bootloader at each reset;
 //!   `usb` (`make hil_usb`), where the user presses BOOT and RESET when asked, as an end user does;
@@ -187,8 +187,8 @@ fn every_baud_rate() {
 /// Run last, on its own: writes `HIL_APP` into the chip's flash, restarts the board into it, then
 /// reaches the board's bootloader again, and the store, which kept its objects.
 ///
-/// - With the probe, `HIL_APP` is `hil/enter_bootloader`'s debug build, which jumps into the
-///   bootloader as the release build that `scripts/hil.sh` flashed does: the bootloader then
+/// - With the probe, `HIL_APP` is `tests/hil/enter_bootloader`'s debug build, which jumps into the
+///   bootloader as the release build that `tests/hil/run.sh` flashed does: the bootloader then
 ///   answers, and the script checks with the probe that the chip's flash holds the debug build.
 /// - Over USB alone, it is an app that doesn't answer, mseq_rt's demo: the bootloader answers
 ///   once the user presses BOOT and RESET again, after checking that the app runs.

@@ -2,19 +2,20 @@
 # Hardware-in-the-loop tests: the library on the MSeq board, through its USB-C port, found by its
 # USB ID (or SERIAL).
 #
-# With the probe (default): needs an STLink on the board's SWD header. Flashes hil/enter_bootloader
-# in place of the board's app: it jumps into the ROM bootloader at each reset, as holding BOOT
-# during RESET does, so that the tests need no one at the board. The last test writes its debug
-# build over USB, which the probe then checks. Flash the board's app back afterwards.
+# With the probe (default): needs an STLink on the board's SWD header. Flashes
+# tests/hil/enter_bootloader in place of the board's app: it jumps into the ROM bootloader at each
+# reset, as holding BOOT during RESET does, so that the tests need no one at the board. The last
+# test writes its debug build over USB, which the probe then checks. Flash the board's app back
+# afterwards.
 #
 # Over USB alone (--usb), as an end user: needs someone at the board, the STLink unplugged, and the
 # board switched off and on since a probe was attached. Asks for BOOT and RESET twice. The last
 # test writes mseq_rt's demo (MSEQ_RT, ../mseq_rt by default) into the chip's flash, and leaves it
 # running.
 #
-# Usage: scripts/hil.sh [--usb] [test name filter]
+# Usage: tests/hil/run.sh [--usb] [test name filter]
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 CHIP=STM32F413CHUx
 TARGET=thumbv7em-none-eabihf
 # Last: it restarts the board into the app it wrote.
@@ -28,9 +29,9 @@ fi
 export HIL_MODE=$MODE
 
 if [[ $MODE == probe ]]; then
-    HELPER=hil/enter_bootloader/target/$TARGET
+    HELPER=tests/hil/enter_bootloader/target/$TARGET
     echo "=== The board's app becomes the jump into its bootloader"
-    (cd hil/enter_bootloader && cargo build --release && cargo build)
+    (cd tests/hil/enter_bootloader && cargo build --release && cargo build)
     probe-rs download --chip "$CHIP" "$HELPER/release/enter_bootloader"
     probe-rs reset --chip "$CHIP"
     # Until the bootloader runs: a byte it gets while it starts can mislead its baud rate
@@ -51,6 +52,6 @@ if [[ $# -eq 0 ]]; then
     if [[ $MODE == probe ]]; then
         echo "=== The chip's flash holds the app written over USB"
         probe-rs verify --chip "$CHIP" "$HIL_APP"
-        echo "=== The board's flash holds hil/enter_bootloader: flash its app back"
+        echo "=== The board's flash holds tests/hil/enter_bootloader: flash its app back"
     fi
 fi

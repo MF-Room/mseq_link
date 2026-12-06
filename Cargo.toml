@@ -13,8 +13,8 @@ publish = false
 
 [workspace]
 members = ["protocol"]
-# Built for the board: server/ by the build script, hil/ by scripts/hil.sh.
-exclude = ["server", "hil/enter_bootloader"]
+# Built for the board: server/ by the build script, tests/hil/enter_bootloader by tests/hil/run.sh.
+exclude = ["server", "tests/hil/enter_bootloader"]
 
 [dependencies]
 mseq_link_protocol = { path = "protocol" }

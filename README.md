@@ -151,7 +151,7 @@ Board::connect ─ ROM bootloader protocol ──┘    └─ ROM bootloader: l
 ```bash
 make lint      # rustfmt and clippy: the library, the protocol, the server, the HIL helper
 make test      # against a fake board: its bootloader, then the server over flashes in RAM
-make hil       # on the board, with an STLink, unattended (scripts/hil.sh)
+make hil       # on the board, with an STLink, unattended (tests/hil/run.sh)
 make hil_usb   # on the board, through its USB-C port alone, as an end user
 ```
 
@@ -159,9 +159,10 @@ The server needs the `thumbv7em-none-eabihf` target. Both HIL runs need the boar
 the host.
 
 - **`make hil`** also needs an STLink on the board, for the setup only: it flashes
-  [`hil/enter_bootloader`](hil/enter_bootloader) in place of the board's app, which jumps into the
-  bootloader at each reset, so that the tests run with no one at the board. The last test writes
-  its debug build over USB, which the probe then verifies. Flash the app back afterwards.
+  [`tests/hil/enter_bootloader`](tests/hil/enter_bootloader) in place of the board's app, which
+  jumps into the bootloader at each reset, so that the tests run with no one at the board. The last
+  test writes its debug build over USB, which the probe then verifies. Flash the app back
+  afterwards.
 - **`make hil_usb`** needs someone at the board, to press BOOT and RESET when asked, twice. The last
   test writes mseq_rt's demo (`MSEQ_RT`, `../mseq_rt` by default) and leaves it running.
 

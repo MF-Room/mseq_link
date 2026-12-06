@@ -10,15 +10,10 @@ alone, with no debug probe:
 - its **data**, the objects of its [objshelf](https://crates.io/crates/objshelf) store, on its NOR
   flash, where [mseq_rt](https://github.com/MF-Room/mseq_rt) apps keep them.
 
-It runs nothing of the board's firmware:
-
-1. `Board::connect` uploads a small server, 20 KiB, into the board's RAM through the STM32's ROM
-   bootloader, and starts it.
-2. `Board::program_app` writes an app, the ELF that cargo builds for the board, into the chip's
-   flash.
-3. `Board::mount` runs objshelf's own NOR backend on the PC, over the server: the store is the one
-   the board's firmware sees, object for object.
-4. `Board::restart` boots the app.
+<p align="center">
+  <img src="docs/architecture.svg"
+       alt="mseq_link: your program on the PC starts a server on the board through its ROM bootloader, then writes your app into the chip's flash and its objects into the NOR flash through that server" width="100%">
+</p>
 
 ## Usage
 
@@ -85,19 +80,7 @@ Measured on the board, at 2 Mbaud:
 | Connecting to a server still running from an earlier `Board` | 0.7 s |
 | Writing an app into the chip's flash: mseq_rt's demo, 161 KB | 3.9 s (stm32flash: about 25 s) |
 | Inserting one object of 38 KiB | 1.1 s |
-| Mounting the store | Grows with its garbage: 6 s with 415 KB of it |
-
-**Why a mount can take seconds.** objshelf never writes over an object. An object removed and
-inserted again is written somewhere else, and its old copy stays on the flash as garbage until
-objshelf's garbage collection erases its sector. A mount reads every page of the sectors the store
-uses, garbage included, so the more the store has been written, the longer a mount takes. The 6 s
-store held 415 KB of garbage, most of it left by the hardware tests writing the same 38 KiB object
-again and again.
-
-Each request also waits about 1 ms for the board's answer.
-
-While the server runs, the board's OLED, if it has one, shows what it does: the flash, the link's
-baud rate, the request under way, and the bytes read and written so far.
+| Mounting the store | 6 s, more as the store gets written |
 
 ## The API
 
@@ -122,13 +105,6 @@ objshelf's too: `NotFound`, `AlreadyExists`, `NameTooLong`, `WrongType`.
 **Types:** objshelf stores each object with a tag of its type's name (its crate and module path),
 and reads it only as that type. Insert an app's objects with the app's own types, from its own
 crates, as its firmware reads them.
-
-## How it works
-
-<p align="center">
-  <img src="docs/architecture.svg"
-       alt="mseq_link: the PC uploads a server into the board's RAM through the ROM bootloader, then writes the app into the chip's flash and the objshelf store on the NOR flash through that server" width="100%">
-</p>
 
 ## Development
 

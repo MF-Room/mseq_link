@@ -1,8 +1,11 @@
-//! Writes an app's settings to the MSeq board's store, then shows what the store holds:
-//! `cargo run --release --example preconfigure`, with the board's USB-C port plugged in.
+//! Writes an object to the MSeq board's store, then shows what the store holds:
+//! `cargo run --release --example preconfigure`, from a clone of mseq_link, with the board's USB-C
+//! port plugged in.
 //!
-//! The types are the app's: the board's firmware reads `settings` as a `Settings`, of the same
-//! crate and module, as objshelf tells types apart by name.
+//! objshelf tells types apart by name, their crate and module included: an app reads an object
+//! only as the type it was inserted as. This example's `Settings` is its own, so no app reads
+//! `example/settings`. A real loader inserts the app's objects with the app's own types, from the
+//! app's crate, as the `load/` of mseq_rt_template does.
 
 use std::time::Duration;
 
@@ -10,6 +13,10 @@ use get_size2::GetSize;
 use mseq_link::{Board, Error, Options};
 use serde::{Deserialize, Serialize};
 
+/// The object's name: under `example/`, away from an app's own objects.
+const NAME: &str = "example/settings";
+
+/// The object: in a real loader, a type of the app's crate.
 #[derive(Debug, Serialize, Deserialize, GetSize)]
 struct Settings {
     tempo: u16,
@@ -28,24 +35,24 @@ fn main() -> Result<(), Error> {
 
     let mut shelf = board.mount(None)?;
     // To change an object, remove it, then insert it.
-    match shelf.remove("settings") {
+    match shelf.remove(NAME) {
         Ok(()) | Err(Error::NotFound) => {}
         Err(error) => return Err(error),
     }
     shelf.insert(
-        "settings",
+        NAME,
         Settings {
             tempo: 120,
             swing: 54,
         },
     )?;
-    println!("settings: {:?}", shelf.read::<Settings>("settings")?);
+    println!("{NAME}: {:?}", shelf.read::<Settings>(NAME)?);
 
     println!("Objects: {:?}", shelf.list());
     println!("{:?}", shelf.usage());
     println!("{:?}", shelf.wear());
     shelf.unmount()?;
-    // Boots the board's app, which finds its settings.
+    // Boots the board's app.
     board.restart()
 }
 

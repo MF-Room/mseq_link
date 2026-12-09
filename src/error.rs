@@ -6,6 +6,7 @@ use objshelf::backend::nor::NorError;
 
 /// Errors of the board and of its store.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// Listing the serial ports, or opening the board's, failed.
     #[error("serial port: {0}")]
@@ -114,6 +115,7 @@ impl From<objshelf::Error<NorError<LinkError>>> for Error {
 
 /// Errors of the link to the board's server: what its flash fails with, in objshelf's eyes.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum LinkError {
     /// Reading or writing the serial port failed.
     #[error("serial port: {0}")]

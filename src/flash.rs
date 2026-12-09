@@ -24,7 +24,7 @@ use crate::link::{Answer, Link};
 /// Programs and erases go to the board, and the copy takes what the board's CRC of the range
 /// confirms: when it doesn't, the copy forgets those pages, so that objshelf's read-back gets the
 /// flash's bytes and its checks see the failure.
-pub struct RemoteFlash {
+pub(crate) struct RemoteFlash {
     link: Arc<Mutex<Link>>,
     sector_size: usize,
     page_size: usize,

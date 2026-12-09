@@ -21,7 +21,8 @@
 //!
 //! // Start the board's bootloader first: hold BOOT, press and release RESET, release BOOT.
 //! let board = Board::connect(&Options::default())?;
-//! board.program_app(&std::fs::read("target/thumbv7em-none-eabihf/release/app")?)?;
+//! // The ELF that cargo builds for the board: here, an mseq_rt_template app's.
+//! board.program_app(&std::fs::read("target/thumbv7em-none-eabihf/board/app")?)?;
 //! let mut shelf = board.mount(None)?;
 //! shelf.insert("settings", Settings { tempo: 120 })?;
 //! let settings: Settings = shelf.read("settings")?;
@@ -32,6 +33,10 @@
 //!
 //! The types of the objects are the app's: an app reads an object with the type it was inserted
 //! with, and objshelf tells them apart by name (see objshelf's `type_tag`).
+//!
+//! Writing an mseq_rt app? Start from
+//! [mseq_rt_template](https://github.com/MF-Room/mseq_rt_template): its `cargo load` writes the app
+//! and its data with this crate.
 
 mod app;
 mod board;
@@ -50,8 +55,8 @@ mod tests;
 
 pub use board::{Board, Options};
 pub use error::{Error, LinkError};
-pub use flash::RemoteFlash;
 pub use mseq_link_protocol::{Info, Nor};
+pub use objshelf::backend::nor::NorError;
 pub use objshelf::backend::{Usage, Wear};
 pub use objshelf::{MAX_NAME_LEN, Storable};
 pub use shelf::Shelf;

@@ -12,6 +12,10 @@ alone, with no debug probe:
 - its **data**, the objects of its [objshelf](https://crates.io/crates/objshelf) store, on its NOR
   flash, where [mseq_rt](https://github.com/MF-Room/mseq_rt) apps keep them.
 
+**Writing an mseq_rt app?** Start from
+[mseq_rt_template](https://github.com/MF-Room/mseq_rt_template): its `cargo load` writes the app
+and its data with this crate, so you don't need to call it yourself.
+
 <p align="center">
   <img src="docs/architecture.svg"
        alt="mseq_link: your program on the PC starts a server on the board through its ROM bootloader, then writes your app into the chip's flash and its objects into the NOR flash through that server" width="100%">
@@ -28,25 +32,44 @@ get-size2 = { version = "0.11", features = ["derive"] }
 
 ```rust
 use std::time::Duration;
-use mseq_link::{Board, Error, Options};
 
-// The bootloader, or a server left running; else ask for the buttons, then wait.
-let board = match Board::connect(&Options::default()) {
-    Err(Error::NoBoard(_)) => {
-        println!("Hold BOOT, press and release RESET, release BOOT.");
-        println!("If nothing happens within 5 seconds, do it again.");
-        Board::connect(&Options { wait: Duration::from_secs(60), ..Options::default() })?
+use mseq_link::{Board, Error, Options};
+use serde::{Deserialize, Serialize};
+
+// An object of the app: insert it with the type the app reads it as, from the app's crate.
+#[derive(Serialize, Deserialize, get_size2::GetSize)]
+struct Settings {
+    tempo: u16,
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // The bootloader, or a server left running; else ask for the buttons, then wait.
+    let board = match Board::connect(&Options::default()) {
+        Err(Error::NoBoard(_)) => {
+            println!("Hold BOOT, press and release RESET, release BOOT.");
+            println!("If nothing happens within 5 seconds, do it again.");
+            Board::connect(&Options { wait: Duration::from_secs(60), ..Options::default() })?
+        }
+        result => result?,
+    };
+    // The ELF that cargo builds for the board.
+    let elf = std::fs::read("target/thumbv7em-none-eabihf/board/app")?;
+    board.program_app(&elf)?;
+
+    let mut shelf = board.mount(None)?;
+    // To change an object, remove it, then insert it.
+    match shelf.remove("settings") {
+        Ok(()) | Err(Error::NotFound) => {}
+        Err(error) => return Err(error.into()),
     }
-    result => result?,
-};
-board.program_app(include_bytes!("app.elf"))?;
-let mut shelf = board.mount(None)?;
-shelf.insert("settings", Settings { tempo: 120 })?;
-shelf.unmount()?;
-board.restart()?;
+    shelf.insert("settings", Settings { tempo: 120 })?;
+    shelf.unmount()?;
+    board.restart()?;
+    Ok(())
+}
 ```
 
-Two examples are whole programs:
+Two examples are whole programs, which run from a clone of this repository:
 
 - [`examples/program_app.rs`](examples/program_app.rs) writes an app:
   `cargo run --release --example program_app -- <the app's ELF>`.
@@ -63,10 +86,11 @@ Two examples are whole programs:
   during that first try, in the program's first second, the bootloader may lock on a wrong baud
   rate (4 times in 4 on the board): pressed again, it starts afresh, and the program, still
   waiting, finds it. Pressed after the prompt, it connected 60 times in 60.
-- **Names no port.** The board's is found by the USB ID of its CP2102N, 10C4:EA60; `SERIAL` or
-  `Options::port` name it otherwise.
-- **On Linux, is in the `dialout` group** (`Error::PortDenied` says so). macOS and Windows: supported
-  by the code, untested.
+- **Names no port.** The board's is found by the USB ID of its CP2102N, 10C4:EA60. Every CP210x
+  bridge has that ID, as on many ESP32 boards: with another one plugged in, name the board's port
+  with `SERIAL` or `Options::port` (`Error::SeveralPorts` lists them).
+- **On Linux, is in the `dialout` group**, `uucp` on Arch (`Error::PortDenied` says so). macOS and
+  Windows: supported by the code, untested.
 - If a program stops before `restart`, RESET starts the app again.
 
 The board can't be bricked: an app written in part doesn't start, but BOOT and RESET still start the
@@ -91,7 +115,7 @@ Measured on the board, at 2 Mbaud:
 | `Board::connect(&Options)` | starts the server through the bootloader, or reaches the one an earlier `Board` left running; with `Options::wait`, waits for the bootloader |
 | `Board::info()`, `Board::baud()` | the server and the NOR flash (JEDEC ID, capacity, sector and page sizes), the link's rate |
 | `Board::program_app(elf)` | writes the app into the chip's flash, checking each block |
-| `Board::mount(range)` | mounts the store: the whole NOR flash by default, as mseq_rt does |
+| `Board::mount(None)` | mounts the store: the whole NOR flash, as mseq_rt does, or `Some(range)` of it |
 | `Board::restart()` | boots the board's app |
 | `Shelf::list()` | the objects' names, sorted |
 | `Shelf::read::<T>(name)` | the object, a copy: objshelf's `with` |
@@ -102,7 +126,8 @@ Measured on the board, at 2 Mbaud:
 
 The `Shelf` functions are objshelf's, by name, without handles, flushes or `Ok(None)`: on the PC,
 nothing else uses the store. To change an object, `remove` it, then `insert` it. The errors are
-objshelf's too: `NotFound`, `AlreadyExists`, `NameTooLong`, `WrongType`.
+objshelf's too: `NotFound`, `AlreadyExists`, `NameTooLong`, `WrongType`, `TooBig`, and `Busy`,
+which never comes on the PC.
 
 **Types:** objshelf stores each object with a tag of its type's name (its crate and module path),
 and reads it only as that type. Insert an app's objects with the app's own types, from its own
@@ -119,9 +144,9 @@ make hil_usb   # on the board, through its USB-C port alone, as an end user
 ```
 
 The library embeds the server already built, `src/server.elf`, so that the crate builds without the
-board's target. After changing `server/` or `protocol/`, rebuild it with `make server`: until then,
-`make lint` and the HIL runs fail. Building the server and linting need the `thumbv7em-none-eabihf`
-target. Both HIL runs need the board's USB-C port on the host.
+board's target. Its source is [`server/`](server), with [`protocol/`](protocol). After changing
+`server/` or `protocol/`, rebuild it with `make server`: until then, `make lint` and the HIL runs
+fail. Building the server and linting need the `thumbv7em-none-eabihf` target. Both HIL runs need the board's USB-C port on the host.
 
 - **`make hil`** also needs an STLink on the board, for the setup only: it flashes
   [`tests/hil/enter_bootloader`](tests/hil/enter_bootloader) in place of the board's app, which

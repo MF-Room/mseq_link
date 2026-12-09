@@ -200,8 +200,8 @@ impl Board {
     /// Writes the app `elf` into the chip's flash, in place of the one there: the ELF that cargo
     /// builds for the board. The board boots it at its [`restart`](Board::restart).
     ///
-    /// Erases the sectors the app covers, then writes it, checking each block: about 5 s for
-    /// 160 KB. If it stops before the end, the board starts no app, but its bootloader still
+    /// Erases the sectors the app covers, then writes it, checking each block: 3.9 s for 161 KB at
+    /// 2 Mbaud. If it stops before the end, the board starts no app, but its bootloader still
     /// starts with BOOT and RESET: write it again.
     pub fn program_app(&self, elf: &[u8]) -> Result<(), Error> {
         let image = app::image(elf)?;

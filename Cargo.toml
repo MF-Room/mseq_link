@@ -3,11 +3,11 @@ name = "mseq_link"
 version = "0.1.0"
 edition = "2024"
 authors = ["Julien Eudine <julien@eudine.fr>", "Marius Debussche <marius.debussche@gmail.com>"]
-description = "Program the MSeq board from a PC, through its USB-C port alone: its app, into the chip's flash, and the objects of its objshelf store, on its NOR flash."
+description = "Program the MSeq board (STM32F413) from a PC through its USB-C port alone, with no debug probe: its app, and the data of its objshelf store."
 license = "LGPL-2.1-only"
 repository = "https://github.com/MF-Room/mseq_link"
 categories = ["embedded", "hardware-support"]
-keywords = ["mseq", "objshelf", "nor-flash", "stm32", "bootloader"]
+keywords = ["mseq", "stm32", "bootloader", "firmware", "nor-flash"]
 # The board's tools, CI and the README's schematic stay in the repository; the hardware tests ship,
 # ignored unless run on the board. server/ and protocol/, packages of their own, are left out
 # anyway: the server is in src/server.elf.
@@ -19,7 +19,8 @@ members = ["protocol"]
 exclude = ["server", "tests/hil/enter_bootloader"]
 
 [dependencies]
-mseq_link_protocol = { version = "0.1.0", path = "protocol" }
+# Exactly the version src/server.elf speaks: a newer protocol could need a newer server.
+mseq_link_protocol = { version = "=0.1.0", path = "protocol" }
 # The version mseq_rt uses: the store's format on the flash is objshelf's.
 objshelf = "0.1.0"
 embedded-storage = "0.3.2"
@@ -31,4 +32,4 @@ thiserror = "2.0.21"
 
 [dev-dependencies]
 get-size2 = { version = "0.11.1", features = ["derive"] }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }

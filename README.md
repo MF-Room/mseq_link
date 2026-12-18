@@ -1,4 +1,4 @@
-# mseq_link
+# MSeq Link
 
 [![crates.io](https://img.shields.io/crates/v/mseq_link.svg)](https://crates.io/crates/mseq_link)
 [![docs.rs](https://img.shields.io/docsrs/mseq_link)](https://docs.rs/mseq_link)

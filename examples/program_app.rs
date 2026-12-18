@@ -1,6 +1,6 @@
 //! Writes an app into the MSeq board's chip flash, through its USB-C port alone, then starts it:
 //! `cargo run --release --example program_app -- <the app's ELF>`, from a clone of mseq_link. The
-//! ELF is the one cargo builds for the board, such as an mseq_rt_template app's,
+//! ELF is the one cargo builds for the board, such as an mseq_app_template app's,
 //! `target/thumbv7em-none-eabihf/board/app`.
 //!
 //! An installer that also gives the app its data inserts it between `program_app` and `restart`,

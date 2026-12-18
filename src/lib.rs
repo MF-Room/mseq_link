@@ -21,7 +21,7 @@
 //!
 //! // Start the board's bootloader first: hold BOOT, press and release RESET, release BOOT.
 //! let board = Board::connect(&Options::default())?;
-//! // The ELF that cargo builds for the board: here, an mseq_rt_template app's.
+//! // The ELF that cargo builds for the board: here, an mseq_app_template app's.
 //! board.program_app(&std::fs::read("target/thumbv7em-none-eabihf/board/app")?)?;
 //! let mut shelf = board.mount(None)?;
 //! shelf.insert("settings", Settings { tempo: 120 })?;
@@ -35,8 +35,8 @@
 //! with, and objshelf tells them apart by name (see objshelf's `type_tag`).
 //!
 //! Writing an mseq_rt app? Start from
-//! [mseq_rt_template](https://github.com/MF-Room/mseq_rt_template): its `cargo load` writes the app
-//! and its data with this crate.
+//! [mseq_app_template](https://github.com/MF-Room/mseq_app_template): its `cargo load` writes the
+//! app and its data with this crate.
 
 mod app;
 mod board;

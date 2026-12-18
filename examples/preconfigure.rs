@@ -5,7 +5,7 @@
 //! objshelf tells types apart by name, their crate and module included: an app reads an object
 //! only as the type it was inserted as. This example's `Settings` is its own, so no app reads
 //! `example/settings`. A real loader inserts the app's objects with the app's own types, from the
-//! app's crate, as the `load/` of mseq_rt_template does.
+//! app's crate, as the `load/` of mseq_app_template does.
 
 use std::time::Duration;
 

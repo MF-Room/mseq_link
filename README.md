@@ -1,4 +1,4 @@
-# mseq_link
+# MSeq Link
 
 [![crates.io](https://img.shields.io/crates/v/mseq_link.svg)](https://crates.io/crates/mseq_link)
 [![docs.rs](https://img.shields.io/docsrs/mseq_link)](https://docs.rs/mseq_link)
@@ -13,7 +13,7 @@ alone, with no debug probe:
   flash, where [mseq_rt](https://github.com/MF-Room/mseq_rt) apps keep them.
 
 **Writing an mseq_rt app?** Start from
-[mseq_rt_template](https://github.com/MF-Room/mseq_rt_template): its `cargo load` writes the app
+[mseq_app_template](https://github.com/MF-Room/mseq_app_template): its `cargo load` writes the app
 and its data with this crate, so you don't need to call it yourself.
 
 <p align="center">

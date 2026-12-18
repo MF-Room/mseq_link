@@ -1,4 +1,4 @@
-# mseq_link_protocol
+# MSeq Link Protocol
 
 The protocol between [mseq_link](https://crates.io/crates/mseq_link), on the PC, and its server,
 which mseq_link loads into the MSeq board's RAM: the messages, their frames on the serial link, and
